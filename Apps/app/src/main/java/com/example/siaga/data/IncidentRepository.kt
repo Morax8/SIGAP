@@ -1,5 +1,6 @@
 package com.example.siaga.data
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.provider.Settings
 import com.example.siaga.data.model.EmergencyState
@@ -23,7 +24,7 @@ import java.util.TimeZone
  */
 class IncidentRepository(context: Context) {
 
-    /** Android ID dipakai supaya riwayat tiap HP terpisah. */
+    @SuppressLint("HardwareIds")
     private val deviceId: String = Settings.Secure.getString(
         context.contentResolver,
         Settings.Secure.ANDROID_ID,
