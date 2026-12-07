@@ -145,6 +145,16 @@ fun FaskesScreen(
                     }
                 }
 
+                uiState.hospitals.isEmpty() -> CenterMessage {
+                    Text(
+                        text = "Tidak ada rumah sakit terdaftar di sekitar lokasimu. " +
+                            "Dalam keadaan darurat, telepon 119.",
+                        fontSize = 13.733.sp,
+                        color = SiagaTextDim,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+
                 else -> LazyColumn(
                     modifier = Modifier.weight(1f),
                     contentPadding = PaddingValues(horizontal = 25.354.dp, vertical = 4.dp),
