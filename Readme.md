@@ -25,7 +25,7 @@ In an accident or a medical emergency, people panic: they don't know what to do,
 
 ## 📲 Try It Now (Download APK)
 
-> ### [⬇️ Download S!GAP.apk](https://github.com/Morax8/SIGAP/releases/download/v1.2/SIGAP.apk)
+> ### [⬇️ Download S!GAP.apk](https://github.com/Morax8/SIGAP/releases/download/v1.3/SIGAP.apk)
 > Android 7.0+ · ±18 MB · the backend is already running on our server — **no setup required**
 
 **How to install:**
@@ -58,7 +58,7 @@ Can't speak? Tap the **keyboard** icon to type instead.
 Add the **S!GAP** widget to your home screen → one tap opens the app already listening. Fewer steps when every second counts.
 
 ### 4. Faskes & Riwayat
-The **Faskes** (Facilities) tab lists the hospitals nearest to you; the **Riwayat** (History) tab keeps a record of every incident you've reported, synced to Supabase (it falls back to on-device storage when offline).
+The **Faskes** (Facilities) tab lists the hospitals nearest to you within your region's radius (Jabodetabek only; if none are in range, it tells you to call 119 instead of dialling a far-away hospital). The **Riwayat** (History) tab keeps a record of every incident you've reported, synced to Supabase (it falls back to on-device storage when offline).
 
 ---
 
