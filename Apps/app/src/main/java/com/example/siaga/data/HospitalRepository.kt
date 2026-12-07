@@ -23,9 +23,9 @@ data class NearbyHospital(
 /**
  * Daftar faskes untuk halaman Faskes.
  *
- * Backend sudah punya `GET /api/hospitals` yang mengembalikan semua RS lengkap
- * dengan koordinat, jadi jaraknya dihitung di sini saja — tidak perlu endpoint
- * baru. Server hanya punya endpoint "RS terdekat" yang mengembalikan satu.
+ * `GET /api/hospitals?lat=..&lng=..` hanya mengembalikan RS dalam radius
+ * wilayah user (diatur di backend). Tanpa lokasi, semua RS dikembalikan.
+ * Jarak untuk ditampilkan tetap dihitung di sini.
  */
 class HospitalRepository {
 
@@ -33,7 +33,13 @@ class HospitalRepository {
         latitude: Double?,
         longitude: Double?,
     ): List<NearbyHospital> = withContext(Dispatchers.IO) {
-        val connection = URL("${ServerConfig.BASE_URL}/api/hospitals")
+        // Kalau lokasi diketahui, server hanya mengirim RS dalam radius
+        val query = if (latitude != null && longitude != null) {
+            "?lat=$latitude&lng=$longitude"
+        } else {
+            ""
+        }
+        val connection = URL("${ServerConfig.BASE_URL}/api/hospitals$query")
             .openConnection() as HttpURLConnection
         connection.connectTimeout = 5_000
         connection.readTimeout = 8_000
