@@ -5,6 +5,8 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.siaga.data.IncidentHistory
 import com.example.siaga.data.IncidentRepository
+import com.example.siaga.data.MedicalProfile
+import com.example.siaga.data.MedicalProfilePreferences
 import com.example.siaga.data.ServerConfig
 import com.example.siaga.data.location.LocationClient
 import com.example.siaga.data.location.UserLocation
@@ -22,7 +24,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -44,7 +45,16 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         onPartial = { text -> _uiState.update { it.copy(partialTranscript = text) } },
         onFinal = ::onSpeechResult,
         onErrorMessage = ::onSpeechError,
+        onLevel = { _voiceLevel.value = it },
     )
+
+    /**
+     * Level suara saat merekam (0..1). Sengaja dipisah dari [uiState]: nilainya
+     * berubah belasan kali per detik, dan layar cukup menggambar ulang cincin
+     * mic, bukan menyusun ulang seluruh layar.
+     */
+    private val _voiceLevel = MutableStateFlow(0f)
+    val voiceLevel: StateFlow<Float> = _voiceLevel.asStateFlow()
 
     private val _uiState = MutableStateFlow(ChatUiState())
     val uiState: StateFlow<ChatUiState> = _uiState.asStateFlow()
@@ -54,6 +64,12 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
     /** Pesan terakhir user, untuk auto-resend setelah lokasi diterima server. */
     private var lastUserMessage: String? = null
+
+    /** Konteks pesan terakhir (untuk siapa), dipakai lagi saat auto-resend. */
+    private var lastForSelf: Boolean = true
+
+    /** Profil medis terbaru dari penyimpanan terenkripsi. */
+    private var medicalProfile = MedicalProfile()
 
     /** Lokasi terakhir yang berhasil didapat, dikirim ulang saat reconnect. */
     private var lastLocation: UserLocation? = null
@@ -87,6 +103,12 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     init {
         viewModelScope.launch {
             socketClient.events.collect(::onSocketEvent)
+        }
+        viewModelScope.launch {
+            MedicalProfilePreferences(application).profile.collect { profile ->
+                medicalProfile = profile
+                _uiState.update { it.copy(medicalSummary = profile.summary().takeIf { s -> s.isNotBlank() }) }
+            }
         }
         socketClient.connect()
         crashDetector.start()
@@ -127,7 +149,8 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     delay(1_000)
                 }
                 _uiState.update { it.copy(crashCountdown = null) }
-                sendMessage(CRASH_REPORT)
+                // Benturan menimpa HP ini, jadi pasiennya pemilik HP.
+                sendMessage(CRASH_REPORT, forSelfOverride = true)
             } finally {
                 // finally, bukan setelah loop: kalau job dibatalkan (user menekan
                 // batal, atau ViewModel mati), getarnya harus tetap berhenti.
@@ -148,20 +171,40 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         )
     }
 
-    fun sendMessage(text: String) {
+    /** Tombol "Untuk saya / Orang lain" di layar Darurat. */
+    fun setForSelf(forSelf: Boolean) {
+        _uiState.update { it.copy(forSelf = forSelf) }
+    }
+
+    fun sendMessage(text: String, forSelfOverride: Boolean? = null) {
         val trimmed = text.trim()
         if (trimmed.isEmpty()) return
 
+        val forSelf = forSelfOverride ?: _uiState.value.forSelf
+        _uiState.update { it.copy(forSelf = forSelf, lastReportForSelf = forSelf) }
         lastUserMessage = trimmed
+        lastForSelf = forSelf
         autoLocationAttempts = 0
         addMessage(ChatMessage(sender = Sender.USER, text = trimmed))
-        socketClient.sendUserMessage(trimmed)
+        sendToServer(trimmed, forSelf)
         _uiState.update { it.copy(isAnalyzing = true) }
 
         // Dicatat sekarang, dilengkapi saat AI menjawab. Hanya dipanggil dari
         // laporan user — kiriman ulang otomatis lewat socketClient langsung,
         // jadi tidak bikin entri dobel.
-        viewModelScope.launch { currentIncidentId = history.startIncident(trimmed) }
+        val incidentId = System.currentTimeMillis().toString()
+        currentIncidentId = incidentId
+        viewModelScope.launch { history.startIncident(incidentId, trimmed) }
+    }
+
+    /**
+     * Profil medis ikut hanya kalau: laporan untuk diri sendiri, user sudah
+     * setuju dibagikan ke AI, dan profilnya tidak kosong.
+     */
+    private fun sendToServer(text: String, forSelf: Boolean) {
+        val profile = medicalProfile
+        val shared = if (forSelf && profile.shareWithAi && !profile.isEmpty) profile.summary() else null
+        socketClient.sendUserMessage(text, forSelf, shared)
     }
 
     fun retryConnection() {
@@ -182,13 +225,20 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         sttManager.stopListening()
     }
 
+    /** Batalkan rekaman: tidak ada yang dikirim ke server. */
+    fun cancelVoiceInput() {
+        if (!_uiState.value.isListening) return
+        sttManager.cancel()
+        _uiState.update { it.copy(isListening = false, partialTranscript = null) }
+    }
+
     fun onMicPermissionDenied() {
         _uiState.update { it.copy(isListening = false, partialTranscript = null) }
         addMessage(
             ChatMessage(
                 sender = Sender.SYSTEM,
                 text = "Izin mikrofon ditolak. Aktifkan izin mikrofon di Pengaturan, " +
-                    "atau gunakan ketikan lewat ikon keyboard.",
+                    "atau tekan tombol Ketik untuk menulis laporan.",
                 isError = true,
             )
         )
@@ -204,6 +254,20 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         addMessage(ChatMessage(sender = Sender.SYSTEM, text = message, isError = true))
     }
 
+    /**
+     * Ambil koordinat untuk tautan peta di "Kabari keluarga" kalau server
+     * belum pernah meminta lokasi. Hanya disimpan di layar, tidak dikirim ke
+     * server. Diam saja kalau izin lokasi tidak ada atau GPS mati.
+     */
+    fun ensureLocationForFamily() {
+        if (_uiState.value.lastLatitude != null) return
+        viewModelScope.launch {
+            runCatching { locationClient.getCurrentLocation() }.onSuccess { location ->
+                _uiState.update { it.copy(lastLatitude = location.latitude, lastLongitude = location.longitude) }
+            }
+        }
+    }
+
     /** Dipanggil UI setelah permission lokasi dipastikan granted. */
     fun onLocationPermissionGranted() {
         viewModelScope.launch {
@@ -211,6 +275,13 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             try {
                 val location = locationClient.getCurrentLocation()
                 lastLocation = location
+                _uiState.update {
+                    it.copy(
+                        locationLabel = location.district ?: "Lokasi terkirim",
+                        lastLatitude = location.latitude,
+                        lastLongitude = location.longitude,
+                    )
+                }
                 resendMessageAfterLocationAck = true
                 socketClient.sendUserLocation(
                     latitude = location.latitude,
@@ -338,7 +409,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     // ATURAN ALUR: server berhenti setelah menyimpan lokasi.
                     // Kirim ulang pesan terakhir supaya analisis dilanjutkan.
                     lastUserMessage?.let {
-                        socketClient.sendUserMessage(it)
+                        sendToServer(it, lastForSelf)
                         _uiState.update { state -> state.copy(isAnalyzing = true) }
                     }
                 }

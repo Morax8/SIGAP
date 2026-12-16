@@ -2,219 +2,173 @@ package com.example.siaga.ui.onboarding
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.min
 import com.example.siaga.R
 import com.example.siaga.ui.components.SiagaBackdrop
-import com.example.siaga.ui.theme.GlassBorder
-import com.example.siaga.ui.theme.GlassFill
+import com.example.siaga.ui.components.SiagaButton
+import com.example.siaga.ui.components.SiagaButtonStyle
 import com.example.siaga.ui.theme.SIAGATheme
-import com.example.siaga.ui.theme.SiagaTextDimmer
-import com.example.siaga.ui.theme.SiagaWelcomeRingInner
-import com.example.siaga.ui.theme.SiagaWelcomeRingOuter
-
-/** Tinggi frame Figma "SIAGA - 02 Onboarding Welcome". */
-private const val DESIGN_HEIGHT = 891.61f
+import com.example.siaga.ui.theme.SiagaOutline
+import com.example.siaga.ui.theme.SiagaSpace
+import com.example.siaga.ui.theme.SiagaTextPrimary
+import com.example.siaga.ui.theme.SiagaTextSecondary
+import com.example.siaga.ui.theme.SiagaTextTertiary
 
 /**
- * SIAGA - 02 Onboarding Welcome.
+ * Onboarding 1/3: perkenalan, hanya muncul saat aplikasi pertama kali dibuka.
  *
- * Halaman perkenalan, hanya muncul saat aplikasi pertama kali dibuka.
+ * Aksi utama di bawah (jangkauan jempol). Lencana mic mengecil di layar
+ * pendek, jadi teks dan tombol tidak pernah terdorong keluar layar.
  *
- * @param onStart tombol "Mulai" — lanjut ke halaman izin (SIAGA-03).
- * @param onSkip "Lewati" — langsung ke layar darurat.
+ * @param onStart lanjut ke halaman izin.
+ * @param onSkip langsung ke layar darurat.
+ * @param onOpenPrivacy membuka kebijakan privasi.
  */
 @Composable
 fun OnboardingWelcomeScreen(
     onStart: () -> Unit,
     onSkip: () -> Unit,
+    onOpenPrivacy: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
-    SiagaBackdrop(designHeight = DESIGN_HEIGHT, modifier = modifier) {
-        val screenHeight = maxHeight
-
-        Text(
-            text = "Lewati",
-            fontWeight = FontWeight.Normal,
-            fontSize = 13.733.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.End,
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .offset(
-                    x = (-25.354).dp,
-                    y = designY(59.159f, screenHeight),
-                )
-                .clickable(onClick = onSkip),
-        )
-
-        // Bobot spacer = sisa ruang di atas & bawah konten pada frame Figma.
+    SiagaBackdrop(modifier = modifier, glowCenterY = 0.3f) {
         Column(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .windowInsetsPadding(WindowInsets.navigationBars)
+                .padding(horizontal = SiagaSpace.page),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Spacer(Modifier.weight(179.590f))
-
-            MicEmblem()
-
-            Spacer(Modifier.height(25.354.dp))
-
-            Text(
-                text = "Bantuan secepat\nucapanmu.",
-                fontWeight = FontWeight.Bold,
-                fontSize = 27.467.sp,
-                lineHeight = 32.96.sp, // 1.2 x ukuran font
-                color = MaterialTheme.colorScheme.onBackground,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth(),
-            )
-
-            Spacer(Modifier.height(14.79.dp))
-
-            Text(
-                text = "SIGAP menghubungkanmu ke faskes terdekat hanya dengan " +
-                    "suara — cukup tekan dan bicara.",
-                fontWeight = FontWeight.Normal,
-                fontSize = 13.733.sp,
-                lineHeight = 19.91.sp, // 1.45 x ukuran font
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.width(327.487.dp),
-            )
-
-            Spacer(Modifier.height(31.692.dp))
-
-            PageIndicator()
-
-            Spacer(Modifier.height(40.144.dp))
-
-            Button(
-                onClick = onStart,
-                shape = MaterialTheme.shapes.medium,
-                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-                contentPadding = PaddingValues(0.dp),
-                modifier = Modifier
-                    .padding(horizontal = 25.354.dp)
-                    .fillMaxWidth()
-                    .height(59.159.dp),
-            ) {
-                Text(
-                    text = "Mulai",
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 16.903.sp,
-                    color = MaterialTheme.colorScheme.onBackground,
-                )
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                SiagaButton(text = "Lewati", onClick = onSkip, style = SiagaButtonStyle.Quiet)
             }
 
-            Spacer(Modifier.height(19.015.dp))
+            BoxWithConstraints(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+                contentAlignment = Alignment.Center,
+            ) {
+                Emblem(size = min(maxWidth, maxHeight).coerceIn(120.dp, 260.dp))
+            }
 
             Text(
-                text = "Sudah pakai SIGAP? Masuk",
-                fontWeight = FontWeight.Normal,
-                fontSize = 12.677.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                text = "Bantuan secepat ucapanmu.",
+                style = MaterialTheme.typography.headlineMedium,
+                color = SiagaTextPrimary,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.semantics { heading() },
+            )
+            Spacer(Modifier.height(SiagaSpace.s))
+            Text(
+                text = "Tahan tombol merah dan ceritakan kondisinya. SIGAP memberi instruksi " +
+                    "pertolongan pertama dan menghubungkanmu ke rumah sakit terdekat.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = SiagaTextSecondary,
+                textAlign = TextAlign.Center,
             )
 
-            Spacer(Modifier.weight(50.71f))
+            Spacer(Modifier.height(SiagaSpace.l))
+            StepIndicator(current = 1, total = 3)
+            Spacer(Modifier.height(SiagaSpace.l))
+
+            SiagaButton(text = "Mulai", onClick = onStart, modifier = Modifier.fillMaxWidth())
+            Spacer(Modifier.height(SiagaSpace.xxs))
+            // Persetujuan: tautan ke kebijakan privasi sebelum data apa pun dikirim.
+            SiagaButton(
+                text = "Dengan melanjutkan, kamu setuju dengan Kebijakan privasi",
+                onClick = onOpenPrivacy,
+                style = SiagaButtonStyle.Quiet,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(SiagaSpace.xs))
         }
     }
 }
 
-/**
- * Lencana mic dengan cakram kaca dan dua cincin. Semuanya sepusat, jadi
- * cukup ditumpuk di tengah satu kotak seukuran cincin terluar.
- *
- * Catatan: di Figma cakramnya pakai backdrop blur. Yang ada di belakangnya
- * cuma gradient dan orb yang sudah buram, jadi blur itu tidak mengubah apa pun
- * secara kasatmata dan sengaja tidak ditiru (Compose tidak punya backdrop blur
- * bawaan).
- */
+/** Lencana mic dengan dua cincin tipis. Cincin digambar, bukan dilapis Box. */
 @Composable
-private fun MicEmblem() {
+private fun Emblem(size: androidx.compose.ui.unit.Dp) {
+    val outline = SiagaOutline
     Box(
-        modifier = Modifier.size(312.697.dp),
+        modifier = Modifier
+            .size(size)
+            .drawBehind {
+                val r = this.size.minDimension / 2f
+                drawCircle(outline, radius = r - 1.dp.toPx(), style = Stroke(1.5.dp.toPx()))
+                drawCircle(outline, radius = r * 0.83f, style = Stroke(1.dp.toPx()))
+            },
         contentAlignment = Alignment.Center,
     ) {
-        // Cakram kaca (49:5)
-        Box(
-            modifier = Modifier
-                .size(274.667.dp)
-                .shadow(25.354.dp, CircleShape, ambientColor = Color.Black, spotColor = Color.Black)
-                .background(GlassFill, CircleShape)
-                .border(1.056.dp, GlassBorder, CircleShape)
-        )
-        // Cincin luar (28:3)
-        Box(
-            modifier = Modifier
-                .size(312.697.dp)
-                .border(1.585.dp, SiagaWelcomeRingOuter, CircleShape)
-        )
-        // Cincin dalam (28:4)
-        Box(
-            modifier = Modifier
-                .size(249.313.dp)
-                .border(1.056.dp, SiagaWelcomeRingInner, CircleShape)
-        )
         Image(
             painter = painterResource(R.drawable.mic_badge),
             contentDescription = null,
-            modifier = Modifier.size(190.154.dp),
+            modifier = Modifier.size(size * 0.66f),
         )
     }
 }
 
-/** Titik halaman onboarding: halaman pertama aktif. */
+/** Penanda langkah onboarding, juga dibaca TalkBack ("Langkah 1 dari 2"). */
 @Composable
-private fun PageIndicator() {
+internal fun StepIndicator(current: Int, total: Int) {
     Row(
+        horizontalArrangement = Arrangement.spacedBy(SiagaSpace.xs),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.338.dp),
+        modifier = Modifier.semantics(mergeDescendants = true) {
+            contentDescription = "Langkah $current dari $total"
+        },
     ) {
-        Box(Modifier.size(8.451.dp).background(MaterialTheme.colorScheme.primary, CircleShape))
-        Box(Modifier.size(6.338.dp).background(SiagaTextDimmer, CircleShape))
-        Box(Modifier.size(6.338.dp).background(SiagaTextDimmer, CircleShape))
+        repeat(total) { index ->
+            val active = index + 1 == current
+            Box(
+                Modifier
+                    .size(width = if (active) 24.dp else 8.dp, height = 8.dp)
+                    .background(if (active) SiagaTextPrimary else SiagaTextTertiary, CircleShape)
+            )
+        }
     }
 }
 
-/** Ubah koordinat Y frame Figma jadi posisi di layar sungguhan. */
-private fun designY(y: Float, screenHeight: Dp): Dp = screenHeight * (y / DESIGN_HEIGHT)
+@Preview(widthDp = 360, heightDp = 640)
+@Composable
+private fun OnboardingWelcomeSmallPreview() {
+    SIAGATheme { OnboardingWelcomeScreen(onStart = {}, onSkip = {}) }
+}
 
-@Preview(showBackground = true, widthDp = 412, heightDp = 892)
+@Preview(widthDp = 411, heightDp = 891)
 @Composable
 private fun OnboardingWelcomePreview() {
-    SIAGATheme {
-        OnboardingWelcomeScreen(onStart = {}, onSkip = {})
-    }
+    SIAGATheme { OnboardingWelcomeScreen(onStart = {}, onSkip = {}) }
 }
+

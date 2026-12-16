@@ -3,10 +3,11 @@ package com.example.siaga.data
 import android.content.Context
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import com.example.siaga.data.security.SecureBox
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
-/** Data diri user untuk keperluan darurat, diisi lewat layar Kontak Darurat. */
+/** Data diri user untuk keperluan darurat, diisi lewat layar Data Diri. */
 data class ContactData(
     val fullName: String,
     val phone: String,
@@ -15,11 +16,12 @@ data class ContactData(
 )
 
 /**
- * Menyimpan data diri user (nama, HP, email, alamat) di HP.
+ * Menyimpan data diri user (nama, HP, email, alamat) di HP, terenkripsi
+ * dengan [SecureBox]. Data lama yang masih teks biasa tetap terbaca dan
+ * otomatis terenkripsi saat disimpan berikutnya.
  *
- * Mengikuti pola [OnboardingPreferences]: satu DataStore bersama lewat
- * [siagaDataStore]. [contact] memancarkan null kalau belum pernah diisi, supaya
- * layar bisa membedakan "field kosong" dari "belum ada data tersimpan".
+ * [contact] memancarkan null kalau belum pernah diisi, supaya layar bisa
+ * membedakan "field kosong" dari "belum ada data tersimpan".
  */
 class ContactPreferences(private val context: Context) {
 
@@ -30,22 +32,22 @@ class ContactPreferences(private val context: Context) {
 
     val contact: Flow<ContactData?> =
         context.siagaDataStore.data.map { prefs ->
-            // Belum pernah disimpan kalau kunci nama tidak ada.
-            val name = prefs[nameKey] ?: return@map null
+            // Belum pernah disimpan (atau tidak bisa dibuka) kalau nama tidak ada.
+            val name = SecureBox.decrypt(prefs[nameKey]) ?: return@map null
             ContactData(
                 fullName = name,
-                phone = prefs[phoneKey].orEmpty(),
-                email = prefs[emailKey].orEmpty(),
-                address = prefs[addressKey].orEmpty(),
+                phone = SecureBox.decrypt(prefs[phoneKey]).orEmpty(),
+                email = SecureBox.decrypt(prefs[emailKey]).orEmpty(),
+                address = SecureBox.decrypt(prefs[addressKey]).orEmpty(),
             )
         }
 
     suspend fun save(data: ContactData) {
         context.siagaDataStore.edit { prefs ->
-            prefs[nameKey] = data.fullName
-            prefs[phoneKey] = data.phone
-            prefs[emailKey] = data.email
-            prefs[addressKey] = data.address
+            prefs[nameKey] = SecureBox.encrypt(data.fullName)
+            prefs[phoneKey] = SecureBox.encrypt(data.phone)
+            prefs[emailKey] = SecureBox.encrypt(data.email)
+            prefs[addressKey] = SecureBox.encrypt(data.address)
         }
     }
 }

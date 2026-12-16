@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.example.siaga.data.model.EmergencyState
+import com.example.siaga.data.security.SecureBox
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import org.json.JSONArray
@@ -21,7 +22,7 @@ data class Incident(
 )
 
 /**
- * Riwayat laporan darurat, disimpan di HP.
+ * Riwayat laporan darurat, disimpan di HP (terenkripsi, lihat [SecureBox]).
  *
  * Sesi di server terikat ke koneksi socket dan hilang begitu putus, jadi kalau
  * tidak disimpan di sini riwayatnya benar-benar tidak ada. Disimpan sebagai
@@ -33,18 +34,23 @@ class IncidentHistory(private val context: Context) {
     private val key = stringPreferencesKey("incidents")
 
     val incidents: Flow<List<Incident>> =
-        context.siagaDataStore.data.map { prefs -> parse(prefs[key]) }
+        context.siagaDataStore.data.map { prefs -> parse(SecureBox.decrypt(prefs[key])) }
 
     /** Catat laporan baru; kembalikan id-nya untuk dilengkapi nanti. */
-    suspend fun startIncident(report: String): String {
+    /**
+     * Catat laporan baru. [id] dibuat pemanggil secara sinkron, supaya jawaban
+     * AI yang datang sebelum penyimpanan (terenkripsi) selesai tetap tahu
+     * laporan mana yang harus dilengkapi.
+     */
+    suspend fun startIncident(id: String, report: String): String {
         val incident = Incident(
-            id = System.currentTimeMillis().toString(),
+            id = id,
             timestamp = System.currentTimeMillis(),
             report = report,
         )
         context.siagaDataStore.edit { prefs ->
-            val list = (listOf(incident) + parse(prefs[key])).take(MAX_ENTRIES)
-            prefs[key] = serialize(list)
+            val list = (listOf(incident) + parse(SecureBox.decrypt(prefs[key]))).take(MAX_ENTRIES)
+            prefs[key] = SecureBox.encrypt(serialize(list))
         }
         return incident.id
     }
@@ -58,7 +64,7 @@ class IncidentHistory(private val context: Context) {
         hospitalPhone: String?,
     ) {
         context.siagaDataStore.edit { prefs ->
-            val list = parse(prefs[key]).map {
+            val list = parse(SecureBox.decrypt(prefs[key])).map {
                 if (it.id != id) it
                 else it.copy(
                     instruction = instruction,
@@ -67,7 +73,7 @@ class IncidentHistory(private val context: Context) {
                     hospitalPhone = hospitalPhone,
                 )
             }
-            prefs[key] = serialize(list)
+            prefs[key] = SecureBox.encrypt(serialize(list))
         }
     }
 

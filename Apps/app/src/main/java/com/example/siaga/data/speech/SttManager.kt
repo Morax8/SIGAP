@@ -18,6 +18,8 @@ class SttManager(
     private val onPartial: (String) -> Unit,
     private val onFinal: (String) -> Unit,
     private val onErrorMessage: (String) -> Unit,
+    /** Level suara 0..1 selama merekam, untuk indikator visual di tombol mic. */
+    private val onLevel: (Float) -> Unit = {},
 ) {
     private var recognizer: SpeechRecognizer? = null
 
@@ -40,6 +42,12 @@ class SttManager(
                 putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
             }
         )
+    }
+
+    /** Batalkan rekaman tanpa mengirim hasil apa pun. */
+    fun cancel() {
+        recognizer?.cancel()
+        onLevel(0f)
     }
 
     /** Berhenti merekam; hasil final tetap dikirim lewat callback. */
@@ -78,7 +86,10 @@ class SttManager(
 
         override fun onReadyForSpeech(params: Bundle?) {}
         override fun onBeginningOfSpeech() {}
-        override fun onRmsChanged(rmsdB: Float) {}
+        override fun onRmsChanged(rmsdB: Float) {
+            // RMS kira-kira -2 (hening) sampai 10 (keras); dinormalkan ke 0..1.
+            onLevel(((rmsdB + 2f) / 12f).coerceIn(0f, 1f))
+        }
         override fun onBufferReceived(buffer: ByteArray?) {}
         override fun onEndOfSpeech() {}
         override fun onEvent(eventType: Int, params: Bundle?) {}

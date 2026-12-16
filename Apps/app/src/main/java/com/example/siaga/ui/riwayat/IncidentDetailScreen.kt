@@ -2,50 +2,58 @@ package com.example.siaga.ui.riwayat
 
 import android.content.Intent
 import android.net.Uri
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import com.example.siaga.R
 import com.example.siaga.data.Incident
 import com.example.siaga.data.IncidentHistory
+import com.example.siaga.data.IncidentRepository
 import com.example.siaga.data.model.EmergencyState
 import com.example.siaga.ui.components.SiagaBackdrop
-import com.example.siaga.ui.components.SiagaGlassCard
+import com.example.siaga.ui.components.SiagaButton
+import com.example.siaga.ui.components.SiagaButtonStyle
+import com.example.siaga.ui.components.SiagaCard
+import com.example.siaga.ui.components.SiagaEmptyState
+import com.example.siaga.ui.components.SiagaOverline
 import com.example.siaga.ui.components.SiagaPageHeader
-import com.example.siaga.ui.theme.SiagaTextDim
-import com.example.siaga.ui.theme.SiagaTextNavIdle
-import java.text.SimpleDateFormat
+import com.example.siaga.ui.components.SiagaStatusPill
+import com.example.siaga.ui.theme.SiagaOutline
+import com.example.siaga.ui.theme.SiagaRed
+import com.example.siaga.ui.theme.SiagaRedContainer
+import com.example.siaga.ui.theme.SiagaRedText
+import com.example.siaga.ui.theme.SiagaSpace
+import com.example.siaga.ui.theme.SiagaSurface
+import com.example.siaga.ui.theme.SiagaTeal
+import com.example.siaga.ui.theme.SiagaTextPrimary
+import com.example.siaga.ui.theme.SiagaTextSecondary
+import com.example.siaga.ui.theme.SiagaTextTertiary
 import java.util.Date
-import java.util.Locale
-
-/** Tinggi frame desain, mengikuti layar Riwayat. */
-private const val DESIGN_HEIGHT = 891.61f
 
 /** Route layar Detail; {incidentId} diisi id laporan yang dikirim RiwayatScreen. */
 const val ROUTE_INCIDENT_DETAIL = "incident_detail/{incidentId}"
@@ -56,13 +64,9 @@ const val ARG_INCIDENT_ID = "incidentId"
 /**
  * Detail satu laporan darurat, dibuka dari RiwayatScreen.
  *
- * Layar ini cuma menerima [incidentId] lewat navigation argument, lalu mengambil
- * datanya sendiri dari IncidentHistory berdasarkan id tersebut — jadi tidak ada
- * objek besar yang dikirim antar layar, cukup id-nya. Kalau id tidak ditemukan
- * (mis. riwayat sudah dibersihkan), tampil fallback sederhana.
- *
- * Gayanya sengaja mengikuti RiwayatScreen supaya konsisten: backdrop yang sama,
- * header SIAGA-03, dan kartu kaca.
+ * Datanya dicari dulu di riwayat lokal; kalau tidak ada (laporan dari HP lain
+ * atau riwayat lokal sudah dibersihkan), dicari di server — daftar Riwayat
+ * juga menampilkan data server, jadi detailnya harus bisa dibuka juga.
  */
 @Composable
 fun IncidentDetailScreen(
@@ -71,147 +75,112 @@ fun IncidentDetailScreen(
 ) {
     val context = LocalContext.current
     val history = remember { IncidentHistory(context) }
-    val incidents by remember { history.incidents }.collectAsState(initial = emptyList())
-    val incident = incidents.firstOrNull { it.id == incidentId }
+    val localIncidents by remember { history.incidents }.collectAsState(initial = null)
+    val localMatch = localIncidents?.firstOrNull { it.id == incidentId }
 
-    SiagaBackdrop(designHeight = DESIGN_HEIGHT) {
-        Column(modifier = Modifier.fillMaxSize()) {
-            Spacer(Modifier.height(116.205.dp))
+    var serverMatch by remember { mutableStateOf<Incident?>(null) }
+    var serverChecked by remember { mutableStateOf(false) }
+    val needServer = localIncidents != null && localMatch == null
+    LaunchedEffect(needServer) {
+        if (needServer && !serverChecked) {
+            serverMatch = runCatching { IncidentRepository(context).fetch() }
+                .getOrNull()
+                ?.firstOrNull { it.id == incidentId }
+            serverChecked = true
+        }
+    }
+    val incident = localMatch ?: serverMatch
+    val stillLoading = localIncidents == null || (needServer && !serverChecked)
 
-            Column(modifier = Modifier.padding(horizontal = 25.354.dp)) {
-                // Layar ini di-push di atas Riwayat, jadi back hardware/gesture
-                // maupun tombol ini sama-sama kembali ke daftar laporan.
-                Text(
-                    text = "← Kembali",
-                    fontSize = 12.677.sp,
-                    color = SiagaTextNavIdle,
-                    modifier = Modifier.clickable(onClick = onBack),
-                )
-                Spacer(Modifier.height(16.902.dp))
-                SiagaPageHeader(
-                    title = "Detail Laporan",
-                    subtitle = "Rincian laporan daruratmu.",
-                )
-            }
+    SiagaBackdrop(glow = SiagaTeal.copy(alpha = 0.4f), glowCenterY = 0.1f) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding(),
+        ) {
+            SiagaPageHeader(
+                title = "Detail laporan",
+                subtitle = incident?.let { remember(it.timestamp) { incidentDateFormat().format(Date(it.timestamp)) } },
+                onBack = onBack,
+            )
 
-            Spacer(Modifier.height(21.128.dp))
+            Spacer(Modifier.height(SiagaSpace.m))
 
-            if (incident == null) {
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth()
-                        .padding(horizontal = 25.354.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = "Laporan tidak ditemukan.",
-                        fontSize = 13.733.sp,
-                        lineHeight = 19.91.sp,
-                        color = SiagaTextDim,
-                        textAlign = TextAlign.Center,
-                    )
-                }
-            } else {
-                Column(
+            when {
+                incident != null -> Column(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxWidth()
                         .verticalScroll(rememberScrollState())
-                        .padding(horizontal = 25.354.dp),
+                        .windowInsetsPadding(WindowInsets.navigationBars)
+                        .padding(start = SiagaSpace.page, end = SiagaSpace.page, bottom = SiagaSpace.l),
+                    verticalArrangement = Arrangement.spacedBy(SiagaSpace.s),
                 ) {
-                    IncidentDetailCard(incident)
+                    IncidentDetailContent(incident)
                 }
+
+                stillLoading -> Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(color = SiagaTeal, strokeWidth = 2.dp)
+                }
+
+                else -> SiagaEmptyState(
+                    title = "Laporan tidak ditemukan",
+                    message = "Laporan ini mungkin sudah dihapus dari HP dan server.",
+                    actionLabel = "Kembali ke Riwayat",
+                    onAction = onBack,
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                )
             }
         }
     }
 }
 
-/** Kartu isi laporan — tata letaknya mengikuti kartu di RiwayatScreen. */
 @Composable
-private fun IncidentDetailCard(incident: Incident) {
-    val formatter = remember { SimpleDateFormat("d MMM yyyy • HH:mm", Locale("id", "ID")) }
+private fun IncidentDetailContent(incident: Incident) {
     val context = LocalContext.current
+    val critical = incident.state == EmergencyState.CRITICAL
 
-    SiagaGlassCard {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = formatter.format(Date(incident.timestamp)),
-                fontSize = 10.564.sp,
-                color = SiagaTextNavIdle,
-                modifier = Modifier.weight(1f),
-            )
-            if (incident.state == EmergencyState.CRITICAL) {
-                Box(Modifier.size(6.338.dp).background(MaterialTheme.colorScheme.primary, CircleShape))
-                Spacer(Modifier.size(6.338.dp))
-                Text(
-                    text = "KRITIS",
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 9.508.sp,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-            }
+    when (incident.state) {
+        EmergencyState.CRITICAL -> SiagaStatusPill("Kondisi kritis", SiagaRedText)
+        EmergencyState.ASKING -> SiagaStatusPill("Instruksi diberikan", SiagaTeal)
+        null -> SiagaStatusPill("Belum ada jawaban", SiagaTextTertiary)
+    }
+
+    SiagaCard {
+        SiagaOverline("Laporanmu", SiagaTextTertiary)
+        Spacer(Modifier.height(SiagaSpace.xs))
+        Text(incident.report, style = MaterialTheme.typography.bodyLarge, color = SiagaTextPrimary)
+    }
+
+    incident.instruction?.let { instruction ->
+        SiagaCard(
+            containerColor = if (critical) SiagaRedContainer else SiagaSurface,
+            borderColor = if (critical) SiagaRed else SiagaOutline,
+        ) {
+            SiagaOverline("Instruksi", if (critical) SiagaRedText else SiagaTeal)
+            Spacer(Modifier.height(SiagaSpace.xs))
+            Text(instruction, style = MaterialTheme.typography.bodyLarge, color = SiagaTextPrimary)
         }
+    }
 
-        Spacer(Modifier.height(8.451.dp))
-
-        Text(
-            text = incident.report,
-            fontWeight = FontWeight.Bold,
-            fontSize = 13.733.sp,
-            lineHeight = 19.91.sp,
-            color = MaterialTheme.colorScheme.onSurface,
-        )
-
-        incident.instruction?.let { instruction ->
-            Spacer(Modifier.height(6.338.dp))
-            Text(
-                text = instruction,
-                fontSize = 12.677.sp,
-                lineHeight = 18.dp.value.sp,
-                color = SiagaTextNavIdle,
-            )
-        }
-
-        incident.state?.let { state ->
-            Spacer(Modifier.height(8.451.dp))
-            Text(
-                text = "Status: ${state.name}",
-                fontSize = 11.621.sp,
-                color = SiagaTextDim,
-            )
-        }
-
-        incident.hospitalName?.let { name ->
-            Spacer(Modifier.height(8.451.dp))
-            Text(
-                text = "Dirujuk ke $name",
-                fontWeight = FontWeight.Bold,
-                fontSize = 11.621.sp,
-                color = MaterialTheme.colorScheme.primary,
-            )
-        }
-
-        // Tombol telepon cuma muncul kalau nomor rumah sakitnya ada; pakai
-        // ACTION_DIAL supaya user tetap mengonfirmasi sebelum benar-benar menelepon.
-        incident.hospitalPhone?.let { phone ->
-            Spacer(Modifier.height(12.677.dp))
-            Button(
-                onClick = {
-                    context.startActivity(
-                        Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", phone, null))
-                    )
-                },
-                shape = MaterialTheme.shapes.extraSmall,
-                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-                contentPadding = PaddingValues(horizontal = 12.677.dp),
-                modifier = Modifier.height(33.805.dp),
-            ) {
-                Text(
-                    text = "Telepon $phone",
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 11.621.sp,
-                    color = MaterialTheme.colorScheme.onSurface,
+    incident.hospitalName?.let { name ->
+        SiagaCard {
+            SiagaOverline("Rumah sakit rujukan", SiagaTextTertiary)
+            Spacer(Modifier.height(SiagaSpace.xs))
+            Text(name, style = MaterialTheme.typography.titleMedium, color = SiagaTextPrimary)
+            // Telepon lewat dialer (ACTION_DIAL): user tetap mengonfirmasi dulu.
+            incident.hospitalPhone?.let { phone ->
+                Spacer(Modifier.height(SiagaSpace.xxs))
+                Text(phone, style = MaterialTheme.typography.bodySmall, color = SiagaTextSecondary)
+                Spacer(Modifier.height(SiagaSpace.s))
+                SiagaButton(
+                    text = "Telepon rumah sakit",
+                    onClick = {
+                        context.startActivity(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", phone, null)))
+                    },
+                    style = SiagaButtonStyle.Secondary,
+                    iconRes = R.drawable.ic_call,
+                    modifier = Modifier.fillMaxWidth(),
                 )
             }
         }

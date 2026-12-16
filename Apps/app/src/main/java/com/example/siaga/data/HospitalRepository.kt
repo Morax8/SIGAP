@@ -18,6 +18,8 @@ data class NearbyHospital(
     val address: String,
     val district: String?,
     val distanceKm: Double?,
+    val latitude: Double,
+    val longitude: Double,
 )
 
 /**
@@ -64,6 +66,8 @@ class HospitalRepository {
                 } else {
                     null
                 },
+                latitude = o.getDouble("latitude"),
+                longitude = o.getDouble("longitude"),
             )
         }
         // Yang terdekat di atas; kalau lokasi belum ada, biarkan urutan server

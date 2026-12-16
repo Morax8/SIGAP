@@ -5,8 +5,17 @@ const {
   getAllHospitals,
   getNearbyHospitals,
 } = require("../models/hospitalModel");
-const { createIncident, listIncidents } = require("../models/incidentModel");
+const {
+  createIncident,
+  listIncidents,
+  deleteIncidents,
+} = require("../models/incidentModel");
 const { analyzeEmergency } = require("../services/aiService");
+const {
+  ownerFromRequest,
+  requireOwner,
+  requireAdmin,
+} = require("../security/auth");
 
 const router = express.Router();
 
@@ -24,7 +33,9 @@ router.get("/health", (req, res) => {
 // ENDPOINT 2: TEST GEMINI (tanpa Socket.IO)
 
 // POST /api/test-gemini - Buat test Gemini pake HTTP (biar gampang)
-router.post("/test-gemini", async (req, res) => {
+// Khusus pengembang: butuh header x-admin-key = ADMIN_KEY. Tanpa ADMIN_KEY di
+// env, endpoint ini 404 supaya orang luar tidak bisa menghabiskan kuota Gemini.
+router.post("/test-gemini", requireAdmin, async (req, res) => {
   try {
     const { text } = req.body;
 
@@ -92,7 +103,7 @@ router.post("/tts", (req, res) => handleTts(req.body.text, res));
 // ENDPOINT 5: LIST MODEL GEMINI
 
 // GET /api/models - Buat liat model Gemini yang tersedia
-router.get("/models", (req, res) => {
+router.get("/models", requireAdmin, (req, res) => {
   const { AVAILABLE_MODELS } = require("../config/gemini");
   res.json({
     models: AVAILABLE_MODELS,
@@ -103,6 +114,9 @@ router.get("/models", (req, res) => {
 // ENDPOINT 6: CREATE LAPORAN DARURAT
 
 // POST /api/incidents - Simpan satu laporan darurat (CREATE)
+// Header: Authorization: Bearer <token instalasi>.
+// APK lama (tanpa token) masih boleh mengirim deviceId; laporannya tersimpan
+// tapi tidak bisa dibaca lewat API.
 router.post("/incidents", async (req, res) => {
   try {
     const {
@@ -117,15 +131,17 @@ router.post("/incidents", async (req, res) => {
       longitude,
     } = req.body;
 
-    if (!clientId || !deviceId || !report) {
+    const ownerHash = ownerFromRequest(req);
+    if (!clientId || !report || (!ownerHash && !deviceId)) {
       return res
         .status(400)
-        .json({ error: "clientId, deviceId, dan report wajib diisi" });
+        .json({ error: "clientId, report, dan token instalasi wajib diisi" });
     }
 
     const saved = await createIncident({
       clientId,
-      deviceId,
+      ownerHash,
+      deviceId: ownerHash ? null : deviceId,
       report,
       instruction,
       state,
@@ -134,29 +150,42 @@ router.post("/incidents", async (req, res) => {
       latitude,
       longitude,
     });
+    if (!saved) {
+      return res.status(409).json({ error: "clientId sudah dipakai" });
+    }
     res.status(201).json({ data: saved });
   } catch (error) {
     console.error("❌ Create incident error:", error.message);
-    res.status(500).json({ error: error.message });
+    res.status(500).json({ error: "Gagal menyimpan laporan" });
   }
 });
 
-// ENDPOINT 7: READ LAPORAN DARURAT PER DEVICE
+// ENDPOINT 7: READ LAPORAN DARURAT MILIK INSTALASI INI
 
-// GET /api/incidents?device_id=... - Daftar laporan untuk layar Riwayat
-router.get("/incidents", async (req, res) => {
+// GET /api/incidents - Daftar laporan untuk layar Riwayat.
+// Wajib token: tanpa token tidak ada yang bisa dibaca (dulu cukup tahu
+// device_id, jadi riwayat & lokasi orang lain bisa diintip).
+router.get("/incidents", requireOwner, async (req, res) => {
   try {
-    const deviceId = req.query.device_id;
-    if (!deviceId) {
-      return res.status(400).json({ error: "device_id wajib diisi" });
-    }
-
     const limit = Math.min(Number(req.query.limit) || 50, 100);
-    const data = await listIncidents({ deviceId, limit });
+    const data = await listIncidents({ ownerHash: req.ownerHash, limit });
     res.json({ total: data.length, data });
   } catch (error) {
     console.error("❌ List incidents error:", error.message);
-    res.status(500).json({ error: error.message });
+    res.status(500).json({ error: "Gagal mengambil riwayat" });
+  }
+});
+
+// ENDPOINT 8: HAPUS SEMUA LAPORAN MILIK INSTALASI INI
+
+// DELETE /api/incidents - dipanggil dari "Hapus semua data saya" di app.
+router.delete("/incidents", requireOwner, async (req, res) => {
+  try {
+    const deleted = await deleteIncidents({ ownerHash: req.ownerHash });
+    res.json({ deleted });
+  } catch (error) {
+    console.error("❌ Delete incidents error:", error.message);
+    res.status(500).json({ error: "Gagal menghapus riwayat" });
   }
 });
 

@@ -5,6 +5,7 @@ import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -37,6 +38,13 @@ import com.example.siaga.ui.kontak.KontakDaruratScreen
 import com.example.siaga.ui.kontak.ROUTE_KONTAK_DARURAT
 import com.example.siaga.ui.onboarding.OnboardingPermissionsScreen
 import com.example.siaga.ui.onboarding.OnboardingWelcomeScreen
+import com.example.siaga.ui.profil.EmergencyContactsScreen
+import com.example.siaga.ui.profil.FaqScreen
+import com.example.siaga.ui.profil.LockScreenInfoScreen
+import com.example.siaga.ui.profil.MedicalProfileScreen
+import com.example.siaga.ui.profil.PrivacyPolicyScreen
+import com.example.siaga.ui.profil.ProfilDestination
+import com.example.siaga.ui.profil.ProfilScreen
 import com.example.siaga.ui.riwayat.ARG_INCIDENT_ID
 import com.example.siaga.ui.riwayat.IncidentDetailScreen
 import com.example.siaga.ui.riwayat.ROUTE_INCIDENT_DETAIL
@@ -45,6 +53,10 @@ import com.example.siaga.ui.splash.SplashScreen
 import com.example.siaga.ui.theme.SIAGATheme
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import androidx.compose.foundation.isSystemInDarkTheme
+import com.example.siaga.data.ThemeMode
+import com.example.siaga.data.ThemePreferences
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration.Companion.milliseconds
@@ -55,9 +67,32 @@ class MainActivity : ComponentActivity() {
         // (Theme.SIAGA.Splash) ke tema aplikasi begitu jendela siap digambar.
         installSplashScreen()
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        // Pilihan tema dibaca sekali secara sinkron (file kecil, beberapa ms)
+        // supaya layar pertama langsung memakai mode yang benar, tanpa kedip
+        // gelap -> terang.
+        val themePreferences = ThemePreferences(applicationContext)
+        val initialMode = runBlocking {
+            withTimeoutOrNull(300.milliseconds) { themePreferences.mode.first() }
+        } ?: ThemeMode.DARK
         setContent {
-            SIAGATheme {
+            val mode by themePreferences.mode.collectAsState(initial = initialMode)
+            val dark = when (mode) {
+                ThemeMode.DARK -> true
+                ThemeMode.LIGHT -> false
+                ThemeMode.SYSTEM -> isSystemInDarkTheme()
+            }
+            // Ikon status bar & navigasi mengikuti TEMA APP, bukan mode HP.
+            // Tanpa ini HP mode terang + app gelap menampilkan ikon hitam di
+            // atas latar hitam (tak terlihat), dan sebaliknya.
+            LaunchedEffect(dark) {
+                val style = if (dark) {
+                    SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+                } else {
+                    SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
+                }
+                enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
+            }
+            SIAGATheme(darkTheme = dark) {
                 SIAGAApp(startListening = intent?.getBooleanExtra(EXTRA_START_LISTENING, false) == true)
             }
         }
@@ -75,11 +110,25 @@ class MainActivity : ComponentActivity() {
 private const val ROUTE_SPLASH = "splash"
 private const val ROUTE_ONBOARDING_WELCOME = "onboarding_welcome"
 private const val ROUTE_ONBOARDING_PERMISSIONS = "onboarding_permissions"
+private const val ROUTE_ONBOARDING_MEDICAL = "onboarding_medical"
+private const val ROUTE_ONBOARDING_PRIVACY = "onboarding_privacy"
 private const val ROUTE_EMERGENCY = "emergency"
 
 // Tiga tab utama di dalam layar darurat.
 private const val ROUTE_FASKES = "faskes"
 private const val ROUTE_RIWAYAT = "riwayat"
+private const val ROUTE_PROFIL = "profil"
+private const val ROUTE_PROFIL_MEDIS = "profil_medis"
+private const val ROUTE_PROFIL_KONTAK = "profil_kontak"
+private const val ROUTE_PROFIL_LAYAR_KUNCI = "profil_layar_kunci"
+private const val ROUTE_PROFIL_FAQ = "profil_faq"
+private const val ROUTE_PROFIL_PRIVASI = "profil_privasi"
+
+/** Halaman yang di-push dari Profil; nav bar tetap menyorot tab Riwayat. */
+private val PROFIL_ROUTES = setOf(
+    ROUTE_PROFIL, ROUTE_PROFIL_MEDIS, ROUTE_PROFIL_KONTAK, ROUTE_PROFIL_LAYAR_KUNCI,
+    ROUTE_PROFIL_FAQ, ROUTE_PROFIL_PRIVASI, ROUTE_KONTAK_DARURAT,
+)
 
 @Composable
 fun SIAGAApp(startListening: Boolean = false) {
@@ -128,11 +177,21 @@ fun SIAGAApp(startListening: Boolean = false) {
             OnboardingWelcomeScreen(
                 onStart = { navController.navigate(ROUTE_ONBOARDING_PERMISSIONS) },
                 onSkip = ::finishOnboarding,
+                onOpenPrivacy = { navController.navigate(ROUTE_ONBOARDING_PRIVACY) },
             )
         }
 
+        composable(ROUTE_ONBOARDING_PRIVACY) {
+            PrivacyPolicyScreen(onBack = { navController.popBackStack() })
+        }
+
         composable(ROUTE_ONBOARDING_PERMISSIONS) {
-            OnboardingPermissionsScreen(onDone = ::finishOnboarding)
+            OnboardingPermissionsScreen(onDone = { navController.navigate(ROUTE_ONBOARDING_MEDICAL) })
+        }
+
+        // Langkah 3/3 opsional: "Lewati" dan "Simpan & mulai" sama-sama selesai.
+        composable(ROUTE_ONBOARDING_MEDICAL) {
+            MedicalProfileScreen(onDone = ::finishOnboarding, onboardingStep = true)
         }
 
         // Nav bar-nya bagian dari desain tiap layar (SIAGA-05), jadi diberikan
@@ -191,6 +250,7 @@ private fun MainTabs(chatViewModel: ChatViewModel, startListening: Boolean = fal
             SiagaTab.DARURAT -> ROUTE_EMERGENCY
             SiagaTab.FASKES -> ROUTE_FASKES
             SiagaTab.RIWAYAT -> ROUTE_RIWAYAT
+            SiagaTab.PROFIL -> ROUTE_PROFIL
         }
         navController.navigate(route) {
             popUpTo(navController.graph.findStartDestination().id) { saveState = true }
@@ -206,7 +266,8 @@ private fun MainTabs(chatViewModel: ChatViewModel, startListening: Boolean = fal
         val currentEntry by navController.currentBackStackEntryAsState()
         val selected = when (currentEntry?.destination?.route) {
             ROUTE_FASKES -> SiagaTab.FASKES
-            ROUTE_RIWAYAT, ROUTE_INCIDENT_DETAIL, ROUTE_KONTAK_DARURAT -> SiagaTab.RIWAYAT
+            ROUTE_RIWAYAT, ROUTE_INCIDENT_DETAIL -> SiagaTab.RIWAYAT
+            in PROFIL_ROUTES -> SiagaTab.PROFIL
             else -> SiagaTab.DARURAT
         }
         SiagaNavBar(selected = selected, onSelect = ::navigateToTab)
@@ -221,7 +282,12 @@ private fun MainTabs(chatViewModel: ChatViewModel, startListening: Boolean = fal
         popExitTransition = { fadeOut(tween(250)) },
     ) {
         composable(ROUTE_EMERGENCY) {
-            ChatScreen(chatViewModel, bottomBar, startListening)
+            ChatScreen(
+                viewModel = chatViewModel,
+                bottomBar = bottomBar,
+                startListening = startListening,
+                onOpenEmergencyContacts = { navController.navigate(ROUTE_PROFIL_KONTAK) },
+            )
         }
 
         // Di halaman Faskes user yang memilih sendiri, jadi cukup buka dialer —
@@ -236,8 +302,6 @@ private fun MainTabs(chatViewModel: ChatViewModel, startListening: Boolean = fal
                 // Kirim id laporan saja; layar Detail mengambil datanya sendiri
                 // dari IncidentHistory berdasarkan id ini.
                 onIncidentClick = { id -> navController.navigate("incident_detail/$id") },
-                // Tombol "Data Diri" di header membuka form kontak darurat.
-                onEditKontak = { navController.navigate(ROUTE_KONTAK_DARURAT) },
             )
         }
 
@@ -253,9 +317,43 @@ private fun MainTabs(chatViewModel: ChatViewModel, startListening: Boolean = fal
             )
         }
 
-        // Form Data Diri (kontak darurat), di-push di atas Riwayat seperti Detail.
+        // Tab Profil: pusat data pribadi. Halaman di bawahnya (medis, kontak,
+        // FAQ, ...) di-push di atasnya dan dihitung bagian tab Profil.
+        composable(ROUTE_PROFIL) {
+            ProfilScreen(
+                bottomBar = bottomBar,
+                onOpen = { destination ->
+                    navController.navigate(
+                        when (destination) {
+                            ProfilDestination.DATA_DIRI -> ROUTE_KONTAK_DARURAT
+                            ProfilDestination.MEDIS -> ROUTE_PROFIL_MEDIS
+                            ProfilDestination.KONTAK -> ROUTE_PROFIL_KONTAK
+                            ProfilDestination.LAYAR_KUNCI -> ROUTE_PROFIL_LAYAR_KUNCI
+                            ProfilDestination.FAQ -> ROUTE_PROFIL_FAQ
+                            ProfilDestination.PRIVASI -> ROUTE_PROFIL_PRIVASI
+                        }
+                    )
+                },
+            )
+        }
         composable(ROUTE_KONTAK_DARURAT) {
             KontakDaruratScreen(onBack = { navController.popBackStack() })
+        }
+        composable(ROUTE_PROFIL_MEDIS) {
+            val back: () -> Unit = { navController.popBackStack() }
+            MedicalProfileScreen(onDone = back, onBack = back)
+        }
+        composable(ROUTE_PROFIL_KONTAK) {
+            EmergencyContactsScreen(onBack = { navController.popBackStack() })
+        }
+        composable(ROUTE_PROFIL_LAYAR_KUNCI) {
+            LockScreenInfoScreen(onBack = { navController.popBackStack() })
+        }
+        composable(ROUTE_PROFIL_FAQ) {
+            FaqScreen(onBack = { navController.popBackStack() })
+        }
+        composable(ROUTE_PROFIL_PRIVASI) {
+            PrivacyPolicyScreen(onBack = { navController.popBackStack() })
         }
     }
 }

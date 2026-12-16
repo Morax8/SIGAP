@@ -60,6 +60,16 @@ Add the **S!GAP** widget to your home screen → one tap opens the app already l
 ### 4. Faskes & Riwayat
 The **Faskes** (Facilities) tab lists the hospitals nearest to you within your region's radius (Jabodetabek only; if none are in range, it tells you to call 119 instead of dialling a far-away hospital). The **Riwayat** (History) tab keeps a record of every incident you've reported, synced to Supabase (it falls back to on-device storage when offline).
 
+### 5. Profile, medical info & family
+Open the **Profil** tab (fourth tab in the bottom bar):
+- **Profil medis**: chronic conditions, allergies, regular medication, blood type, pregnancy. Optional (also offered as step 3 of onboarding). Only if you switch on **"Bagikan ke AI saat melapor"** is a short summary (no name, phone or address) sent to the AI, and only for reports marked **Untuk saya**. It is never stored on the server.
+- **Untuk saya / Orang lain**: toggle on the Darurat screen (default *Untuk saya*). Choose *Orang lain* when helping someone else, so your medical profile isn't used.
+- **Kontak darurat**: up to 3 people. After a report *for yourself*, **Kabari keluarga** opens WhatsApp/SMS with your report and a map link; you press Send yourself (no SMS permission needed).
+- **Info medis di layar kunci**: a guide to Android's built-in emergency info, readable from the lock screen.
+- **FAQ & Tentang S!GAP**, **Kebijakan privasi** (draft, needs team review before a Play Store release) and **Hapus semua data saya** (deletes your reports on the server and everything on the phone).
+
+All personal data on the phone is encrypted with an Android Keystore key and excluded from cloud backup.
+
 ---
 
 ## 🏗️ Architecture
@@ -76,7 +86,7 @@ The **Faskes** (Facilities) tab lists the hospitals nearest to you within your r
 ```
 
 - **App** (`Apps/`): Kotlin, Jetpack Compose, on-device SpeechRecognizer + TextToSpeech (id-ID) so voice responses are instant with no network round-trip, Socket.IO client, accelerometer-based crash detection, Glance widget.
-- **Backend** (`API/`): Express + Socket.IO, Gemini as the AI dispatcher (with a prompt that forbids long-winded questions in critical situations), Supabase (Postgres) with the hospital table (Haversine distance search) and the incident history table (`POST/GET /api/incidents`, scoped per device).
+- **Backend** (`API/`): Express + Socket.IO, Gemini as the AI dispatcher (with a prompt that forbids long-winded questions in critical situations), Supabase (Postgres) with the hospital table (Haversine distance search) and the incident history table (`POST/GET/DELETE /api/incidents`). There is no login: each installation generates a random token and sends it as `Authorization: Bearer <token>`; the server stores only its SHA-256 hash, so a phone can only read or delete its own reports.
 
 ---
 
@@ -98,7 +108,12 @@ PORT=3000
 GEMINI_API_KEY=your_gemini_api_key        # https://aistudio.google.com/apikey
 DATABASE_URL=postgresql://postgres.[PROJECT-REF]:[PASSWORD]@aws-0-[REGION].pooler.supabase.com:5432/postgres
 DEMO_PHONE=08119711322                     # all calls are routed here
+ADMIN_KEY=some-long-random-string          # optional: enables /api/test-gemini and /api/models (send it as x-admin-key); without it they return 404
 ```
+
+On start the server adds the `owner_hash` column to an existing `incidents` table if needed (safe to run repeatedly).
+
+> **Deploy order:** deploy the backend first, then release the new APK. The new app sends reports as an object and reads history with a token; an old server does not understand either. Old APKs keep working against the new server (they can still send reports), but their history list will be empty because reading now requires a token.
 
 > Use the **Session pooler** connection string from Supabase (Dashboard → **Connect** → Session pooler). The direct `db.<ref>.supabase.co` host is IPv6-only on the free tier.
 
