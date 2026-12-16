@@ -1,121 +1,60 @@
 package com.example.siaga.ui.components
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.size
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.sp
-import com.example.siaga.R
-import com.example.siaga.ui.theme.Inter
+import androidx.compose.ui.graphics.Color
+import com.example.siaga.ui.theme.SiagaBg
+import com.example.siaga.ui.theme.SiagaRed
+import com.example.siaga.ui.theme.SiagaTextPrimary
 
 /**
- * Gaya teks dasar layar SIAGA.
+ * Latar semua layar SIGAP: warna polos + satu cahaya radial lembut.
  *
- * Perlu disetel eksplisit karena Material3 mewariskan `typography.bodyLarge`
- * ke setiap Text — dan template bawaan Android Studio mengisinya dengan
- * letterSpacing 0.5sp serta lineHeight 24sp. Keduanya diam-diam merusak desain:
- * teks jadi melebar (wrap lebih cepat) dan judul besar terjepit. Figma memakai
- * Inter tanpa letter spacing dan line height bawaan font.
- */
-private val SiagaTextStyle = TextStyle(
-    fontFamily = Inter,
-    letterSpacing = 0.sp,
-)
-
-/** Lebar frame Figma. Semua layar SIAGA dirancang di lebar ini. */
-const val DESIGN_WIDTH = 412f
-
-/**
- * Latar yang dipakai semua layar SIAGA: gradient gelap + tiga orb cahaya.
- * Sama persis di frame Splash maupun Onboarding, jadi asetnya dipakai bersama.
+ * Dulu latar ini memakai tiga gambar PNG orb yang direntangkan selebar layar
+ * dan ditumpuk transparan. Di HP kelas menengah itu berarti tiga bitmap besar
+ * di memori dan tiga lapisan alpha penuh layar di setiap frame. Sekarang cukup
+ * satu gradient yang dibuat sekali per ukuran layar (drawWithCache) dan
+ * digambar tanpa bitmap.
  *
- * @param designHeight tinggi frame Figma layar ini — tiap frame beda
- *   (Splash 917, Onboarding 891.61), dan angka ini yang dipakai untuk
- *   mengubah koordinat Figma jadi proporsi layar sungguhan.
+ * @param glow warna cahaya; [Color.Transparent] untuk latar polos.
+ * @param glowCenterY posisi vertikal cahaya, 0 = atas, 1 = bawah.
  */
 @Composable
 fun SiagaBackdrop(
-    designHeight: Float,
     modifier: Modifier = Modifier,
-    content: @Composable BoxWithConstraintsScope.() -> Unit,
+    glow: Color = SiagaRed,
+    glowCenterY: Float = 0.38f,
+    content: @Composable BoxScope.() -> Unit,
 ) {
-    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
-        val density = LocalDensity.current
-        // Gradient latar diambil dari tema: background (ujung atas) -> surface
-        // (ujung bawah). Nilainya sama persis dengan palet SIAGA lama.
-        val gradientColors = listOf(
-            MaterialTheme.colorScheme.background,
-            MaterialTheme.colorScheme.surface,
-        )
-        val background = with(density) {
-            Brush.linearGradient(
-                colors = gradientColors,
-                start = Offset(
-                    x = maxWidth.toPx() * 0.040f,
-                    y = maxHeight.toPx() * 0.220f,
-                ),
-                end = Offset(
-                    x = maxWidth.toPx() * 1.257f,
-                    y = maxHeight.toPx() * 0.557f,
-                ),
-            )
-        }
-
-        Box(modifier = Modifier.fillMaxSize().background(background))
-
-        // Orb-nya diekspor sudah terpotong mengikuti frame, jadi tiap gambar
-        // dipasang persis di area asalnya (bukan di titik tengah ellipse-nya).
-        Orb(R.drawable.splash_orb_1, 0f, 0f, 412f, 401.43f, maxWidth, maxHeight, designHeight)
-        Orb(R.drawable.splash_orb_2, 0f, 264.10f, 327.49f, 570.47f, maxWidth, maxHeight, designHeight)
-        Orb(R.drawable.splash_orb_3, 63.38f, 528.20f, 348.62f, 388.80f, maxWidth, maxHeight, designHeight)
-
-        CompositionLocalProvider(LocalTextStyle provides SiagaTextStyle) {
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(SiagaBg)
+            .drawWithCache {
+                val brush = Brush.radialGradient(
+                    colors = listOf(glow.copy(alpha = glow.alpha * 0.12f), Color.Transparent),
+                    center = Offset(size.width / 2f, size.height * glowCenterY),
+                    radius = size.maxDimension * 0.5f,
+                )
+                onDrawBehind { drawRect(brush) }
+            },
+    ) {
+        CompositionLocalProvider(
+            LocalTextStyle provides MaterialTheme.typography.bodyMedium,
+            LocalContentColor provides SiagaTextPrimary,
+        ) {
             content()
         }
     }
-}
-
-/** Cahaya latar buram. Ukuran & posisinya proporsional terhadap frame desain. */
-@Composable
-private fun BoxScope.Orb(
-    drawableRes: Int,
-    x: Float,
-    y: Float,
-    width: Float,
-    height: Float,
-    screenWidth: Dp,
-    screenHeight: Dp,
-    designHeight: Float,
-) {
-    Image(
-        painter = painterResource(drawableRes),
-        contentDescription = null,
-        contentScale = ContentScale.FillBounds,
-        modifier = Modifier
-            .offset(
-                x = screenWidth * (x / DESIGN_WIDTH),
-                y = screenHeight * (y / designHeight),
-            )
-            .size(
-                width = screenWidth * (width / DESIGN_WIDTH),
-                height = screenHeight * (height / designHeight),
-            ),
-    )
 }

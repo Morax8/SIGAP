@@ -32,6 +32,27 @@ data class ChatUiState(
      * null = tidak ada benturan yang sedang dihitung mundur.
      */
     val crashCountdown: Int? = null,
+    /**
+     * Nama lokasi terakhir yang berhasil diambil (kelurahan/kecamatan dari
+     * geocoder HP), untuk chip lokasi di top bar. null = lokasi belum diambil.
+     */
+    val locationLabel: String? = null,
+    /**
+     * Laporan untuk diri sendiri (default) atau orang lain. Menentukan apakah
+     * profil medis ikut dikirim dan apakah tombol "Kabari keluarga" muncul.
+     */
+    val forSelf: Boolean = true,
+    /**
+     * Untuk siapa laporan TERAKHIR yang terkirim. Kartu jawaban & "Kabari
+     * keluarga" mengikuti ini, bukan posisi tombol sekarang, supaya mengganti
+     * pilihan setelah melapor tidak mengubah arti jawaban yang sudah ada.
+     */
+    val lastReportForSelf: Boolean = true,
+    /** Ringkasan profil medis pemilik HP; null kalau belum diisi. */
+    val medicalSummary: String? = null,
+    /** Koordinat terakhir, untuk tautan peta di pesan "Kabari keluarga". */
+    val lastLatitude: Double? = null,
+    val lastLongitude: Double? = null,
 )
 
 /** Efek satu-kali yang harus dieksekusi oleh layer UI (butuh Context/Activity). */

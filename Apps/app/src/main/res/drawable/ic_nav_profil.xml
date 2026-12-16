@@ -1,0 +1,20 @@
+<!-- Ikon nav "Profil" (orang). Garis 2.11 dan ujung bulat, sama dengan ikon nav lain. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="23.241dp"
+    android:height="23.241dp"
+    android:viewportWidth="23.241"
+    android:viewportHeight="23.241"
+    android:tint="#666666">
+    <path
+        android:pathData="M11.6205,11.6206C13.8667,11.6206 15.6876,9.7997 15.6876,7.5535C15.6876,5.3072 13.8667,3.4863 11.6205,3.4863C9.3742,3.4863 7.5533,5.3072 7.5533,7.5535C7.5533,9.7997 9.3742,11.6206 11.6205,11.6206Z"
+        android:strokeColor="@android:color/white"
+        android:strokeWidth="2.11282"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M4.0671,19.7549C4.0671,16.5463 7.4489,13.9451 11.6205,13.9451C15.792,13.9451 19.1738,16.5463 19.1738,19.7549"
+        android:strokeColor="@android:color/white"
+        android:strokeWidth="2.11282"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

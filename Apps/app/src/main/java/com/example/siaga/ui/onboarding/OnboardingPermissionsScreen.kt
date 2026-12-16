@@ -3,54 +3,52 @@ package com.example.siaga.ui.onboarding
 import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.Image
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.example.siaga.R
 import com.example.siaga.ui.components.SiagaBackdrop
-import com.example.siaga.ui.theme.GlassBorder
-import com.example.siaga.ui.theme.GlassFill
+import com.example.siaga.ui.components.SiagaButton
+import com.example.siaga.ui.components.SiagaButtonStyle
+import com.example.siaga.ui.components.SiagaCard
 import com.example.siaga.ui.theme.SIAGATheme
-import com.example.siaga.ui.theme.SiagaIconCircle
-
-/** Tinggi frame Figma "SIAGA - 03 Onboarding Permissions". */
-private const val DESIGN_HEIGHT = 891.61f
+import com.example.siaga.ui.theme.SiagaSpace
+import com.example.siaga.ui.theme.SiagaTeal
+import com.example.siaga.ui.theme.SiagaTealContainer
+import com.example.siaga.ui.theme.SiagaTextPrimary
+import com.example.siaga.ui.theme.SiagaTextSecondary
 
 /**
- * Izin yang diminta di layar ini.
- *
- * Semuanya diminta sekaligus di sini, jauh sebelum darurat terjadi — saat
- * kondisi kritis, tidak ada waktu buat user membaca dialog izin.
+ * Izin yang diminta di layar ini. Semuanya diminta sekarang, jauh sebelum
+ * darurat — saat kondisi kritis tidak ada waktu membaca dialog izin.
  */
 private val REQUESTED_PERMISSIONS = arrayOf(
     Manifest.permission.ACCESS_FINE_LOCATION,
@@ -60,13 +58,12 @@ private val REQUESTED_PERMISSIONS = arrayOf(
 )
 
 /**
- * SIAGA - 03 Onboarding Permissions.
+ * Onboarding 2/3: menjelaskan kenapa tiap izin dibutuhkan. Dialog izin
+ * sungguhan muncul dari sistem setelah tombol ditekan. Ditolak pun aplikasi
+ * tetap jalan — tiap fitur punya jalan alternatif.
  *
- * Halaman ini cuma menjelaskan; dialog izin sungguhan tetap dimunculkan sistem
- * satu per satu setelah tombol ditekan. Ditolak pun aplikasi tetap jalan —
- * tiap fitur punya jalan mundurnya sendiri (lihat ChatScreen).
- *
- * @param onDone dipanggil setelah izin selesai diproses, atau saat dilewati.
+ * Daftar izin bisa digulir, jadi tetap muat di HP pendek atau saat ukuran
+ * font diperbesar; tombol aksi tetap di bawah.
  */
 @Composable
 fun OnboardingPermissionsScreen(
@@ -77,171 +74,97 @@ fun OnboardingPermissionsScreen(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { onDone() } // ditolak sebagian pun tetap lanjut
 
-    SiagaBackdrop(designHeight = DESIGN_HEIGHT, modifier = modifier) {
-        val screenHeight = maxHeight
-
-        Text(
-            text = "Lewati",
-            fontWeight = FontWeight.Normal,
-            fontSize = 13.733.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.End,
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .offset(x = (-25.354).dp, y = screenHeight * (59.159f / DESIGN_HEIGHT))
-                .clickable(onClick = onDone),
-        )
-
-        // Bobot spacer = sisa ruang pada frame Figma.
+    SiagaBackdrop(modifier = modifier, glow = SiagaTeal.copy(alpha = 0.5f), glowCenterY = 0.15f) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 25.354.dp),
+                .statusBarsPadding()
+                .windowInsetsPadding(WindowInsets.navigationBars)
+                .padding(horizontal = SiagaSpace.page),
         ) {
-            Spacer(Modifier.weight(116.205f))
-
-            Text(
-                text = "Izinkan akses\npenting",
-                fontWeight = FontWeight.Bold,
-                fontSize = 27.467.sp,
-                color = MaterialTheme.colorScheme.onBackground,
-            )
-
-            Spacer(Modifier.height(14.79.dp))
-
-            Text(
-                text = "SIGAP butuh akses ini supaya bisa merespons secepat " +
-                    "mungkin saat darurat.",
-                fontWeight = FontWeight.Normal,
-                fontSize = 13.733.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-
-            Spacer(Modifier.height(21.128.dp))
-
-            PermissionCard(
-                iconRes = R.drawable.ic_perm_location,
-                title = "Lokasi",
-                description = "Membagikan posisimu ke faskes terdekat secara real-time.",
-            )
-
-            Spacer(Modifier.height(16.902.dp))
-
-            PermissionCard(
-                iconRes = R.drawable.ic_perm_mic,
-                title = "Mikrofon",
-                description = "Merekam suara untuk melaporkan kondisi darurat.",
-            )
-
-            Spacer(Modifier.height(16.902.dp))
-
-            // Kartu ini belum ada di Figma — ditambahkan karena izinnya memang
-            // diminta di sini. Tanpa kartunya, user melihat dialog izin telepon
-            // tanpa pernah diberi tahu kenapa. Jarak & gayanya mengikuti dua
-            // kartu di atasnya (jarak antar kartu 114.092 di frame Figma).
-            PermissionCard(
-                iconRes = R.drawable.ic_perm_phone,
-                title = "Telepon",
-                description = "Menghubungi faskes terdekat otomatis saat kondisi kritis.",
-            )
-
-            Spacer(Modifier.weight(152.124f))
-
-            Button(
-                onClick = { permissionLauncher.launch(REQUESTED_PERMISSIONS) },
-                shape = MaterialTheme.shapes.medium,
-                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-                contentPadding = PaddingValues(0.dp),
+            Column(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .height(59.159.dp),
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(SiagaSpace.s),
             ) {
+                Spacer(Modifier.height(SiagaSpace.xl))
                 Text(
-                    text = "Izinkan & Lanjutkan",
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 16.903.sp,
-                    color = MaterialTheme.colorScheme.onBackground,
+                    text = "Izinkan akses penting",
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = SiagaTextPrimary,
+                    modifier = Modifier.semantics { heading() },
                 )
+                Text(
+                    text = "Tiga akses ini membuat SIGAP bisa merespons secepat mungkin. " +
+                        "Kamu bisa mengubahnya kapan saja di Pengaturan.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = SiagaTextSecondary,
+                )
+                Spacer(Modifier.height(SiagaSpace.xs))
+                PermissionCard(
+                    iconRes = R.drawable.ic_perm_mic,
+                    title = "Mikrofon",
+                    description = "Supaya kamu cukup bicara untuk melapor, tanpa mengetik.",
+                )
+                PermissionCard(
+                    iconRes = R.drawable.ic_perm_location,
+                    title = "Lokasi",
+                    description = "Untuk mencari rumah sakit terdekat. Lokasi hanya dikirim saat kamu melapor.",
+                )
+                PermissionCard(
+                    iconRes = R.drawable.ic_perm_phone,
+                    title = "Telepon",
+                    description = "Untuk menelepon rumah sakit otomatis saat kondisi kritis.",
+                )
+                Spacer(Modifier.height(SiagaSpace.m))
             }
 
-            Spacer(Modifier.height(19.015.dp))
-
-            Text(
+            Spacer(Modifier.height(SiagaSpace.m))
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                StepIndicator(current = 2, total = 3)
+            }
+            Spacer(Modifier.height(SiagaSpace.m))
+            SiagaButton(
+                text = "Izinkan & lanjutkan",
+                onClick = { permissionLauncher.launch(REQUESTED_PERMISSIONS) },
+                modifier = Modifier.fillMaxWidth(),
+            )
+            SiagaButton(
                 text = "Nanti saja",
-                fontWeight = FontWeight.Normal,
-                fontSize = 12.677.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
+                onClick = onDone,
+                style = SiagaButtonStyle.Quiet,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(SiagaSpace.xs))
+        }
+    }
+}
+
+@Composable
+private fun PermissionCard(@DrawableRes iconRes: Int, title: String, description: String) {
+    SiagaCard {
+        Row(verticalAlignment = Alignment.Top) {
+            Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable(onClick = onDone),
-            )
-
-            Spacer(Modifier.weight(50.707f))
+                    .size(44.dp)
+                    .background(SiagaTealContainer, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(painterResource(iconRes), contentDescription = null, tint = SiagaTeal, modifier = Modifier.size(22.dp))
+            }
+            Spacer(Modifier.width(SiagaSpace.m))
+            Column(Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.titleMedium, color = SiagaTextPrimary)
+                Spacer(Modifier.height(SiagaSpace.xxs))
+                Text(description, style = MaterialTheme.typography.bodySmall, color = SiagaTextSecondary)
+            }
         }
     }
 }
 
-/**
- * Kartu penjelasan satu izin.
- *
- * Catatan: di Figma kartunya pakai backdrop blur. Yang ada di belakangnya cuma
- * gradient dan orb yang sudah buram, jadi blur itu tidak mengubah apa pun
- * secara kasatmata dan sengaja tidak ditiru (Compose tidak punya backdrop blur
- * bawaan).
- */
+@Preview(widthDp = 360, heightDp = 640)
 @Composable
-private fun PermissionCard(
-    iconRes: Int,
-    title: String,
-    description: String,
-) {
-    Row(
-        verticalAlignment = Alignment.Top,
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(97.19.dp)
-            .shadow(19.015.dp, MaterialTheme.shapes.medium, spotColor = Color.Black)
-            .background(GlassFill, MaterialTheme.shapes.medium)
-            .border(1.056.dp, GlassBorder, MaterialTheme.shapes.medium)
-            .padding(start = 16.903.dp, top = 25.354.dp),
-    ) {
-        Box(
-            modifier = Modifier
-                .size(46.482.dp)
-                .background(SiagaIconCircle, CircleShape),
-            contentAlignment = Alignment.Center,
-        ) {
-            Image(
-                painter = painterResource(iconRes),
-                contentDescription = null,
-                modifier = Modifier.size(21.128.dp),
-            )
-        }
-
-        Column(modifier = Modifier.padding(start = 16.902.dp, top = 2.113.dp)) {
-            Text(
-                text = title,
-                fontWeight = FontWeight.Bold,
-                fontSize = 14.79.sp,
-                color = MaterialTheme.colorScheme.onBackground,
-            )
-            Spacer(Modifier.height(4.226.dp))
-            Text(
-                text = description,
-                fontWeight = FontWeight.Normal,
-                fontSize = 12.677.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.width(264.103.dp),
-            )
-        }
-    }
-}
-
-@Preview(showBackground = true, widthDp = 412, heightDp = 892)
-@Composable
-private fun OnboardingPermissionsPreview() {
-    SIAGATheme {
-        OnboardingPermissionsScreen(onDone = {})
-    }
+private fun OnboardingPermissionsSmallPreview() {
+    SIAGATheme { OnboardingPermissionsScreen(onDone = {}) }
 }

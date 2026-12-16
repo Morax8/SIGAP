@@ -28,7 +28,7 @@ sealed interface SocketEvent {
  * Terpisah dari UI; ViewModel cukup collect [events] dan panggil fungsi emit.
  *
  * Kontrak event:
- * - kirim  : "user-message" (string mentah), "user-location" ({latitude, longitude, district})
+ * - kirim  : "user-message" ({text, forSelf, medicalProfile}), "user-location" ({latitude, longitude, district})
  * - terima : "ai-response", "ask-location", "location-response", "error"
  */
 class EmergencySocketClient(private val serverUrl: String = ServerConfig.BASE_URL) {
@@ -99,9 +99,19 @@ class EmergencySocketClient(private val serverUrl: String = ServerConfig.BASE_UR
         if (!current.connected()) current.connect()
     }
 
-    /** Payload "user-message" harus string mentah, bukan object. */
-    fun sendUserMessage(text: String) {
-        socket?.emit("user-message", text)
+    /**
+     * Kirim laporan. [medicalProfile] hanya diisi kalau laporan untuk diri
+     * sendiri DAN user sudah setuju profilnya dibagikan ke AI.
+     * (Server versi lama hanya menerima string mentah; server baru menerima
+     * keduanya.)
+     */
+    fun sendUserMessage(text: String, forSelf: Boolean, medicalProfile: String?) {
+        val payload = JSONObject().apply {
+            put("text", text)
+            put("forSelf", forSelf)
+            put("medicalProfile", medicalProfile ?: JSONObject.NULL)
+        }
+        socket?.emit("user-message", payload)
     }
 
     fun sendUserLocation(latitude: Double, longitude: Double, district: String?) {

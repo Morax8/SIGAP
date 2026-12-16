@@ -1,9 +1,8 @@
 package com.example.siaga.data
 
-import android.annotation.SuppressLint
 import android.content.Context
-import android.provider.Settings
 import com.example.siaga.data.model.EmergencyState
+import com.example.siaga.data.security.InstallToken
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -17,18 +16,18 @@ import java.util.TimeZone
  * Sinkronisasi riwayat laporan darurat ke backend (Supabase).
  *
  * CREATE: setiap laporan yang selesai dianalisis AI dikirim ke `POST /api/incidents`.
- * READ  : layar Riwayat mengambil daftar dari `GET /api/incidents?device_id=...`.
+ * READ  : layar Riwayat mengambil daftar dari `GET /api/incidents`.
+ * DELETE: "Hapus semua data saya" memanggil `DELETE /api/incidents`.
+ *
+ * Semua request membawa token instalasi ([InstallToken]) di header
+ * Authorization. Server hanya memberi laporan milik token itu.
  *
  * Data lokal (DataStore) tetap dipakai sebagai cadangan kalau server tidak bisa
  * dihubungi, jadi app tetap jalan offline.
  */
-class IncidentRepository(context: Context) {
+class IncidentRepository(private val context: Context) {
 
-    @SuppressLint("HardwareIds")
-    private val deviceId: String = Settings.Secure.getString(
-        context.contentResolver,
-        Settings.Secure.ANDROID_ID,
-    ) ?: "unknown"
+    private suspend fun authHeader(): String = "Bearer ${InstallToken.get(context)}"
 
     suspend fun save(
         clientId: String,
@@ -40,9 +39,9 @@ class IncidentRepository(context: Context) {
         latitude: Double?,
         longitude: Double?,
     ): Boolean = withContext(Dispatchers.IO) {
+        val auth = authHeader()
         val payload = JSONObject().apply {
             put("clientId", clientId)
-            put("deviceId", deviceId)
             put("report", report)
             put("instruction", instruction)
             put("state", state)
@@ -58,6 +57,7 @@ class IncidentRepository(context: Context) {
             connectTimeout = 5_000
             readTimeout = 8_000
             setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            setRequestProperty("Authorization", auth)
         }
 
         try {
@@ -71,9 +71,11 @@ class IncidentRepository(context: Context) {
     }
 
     suspend fun fetch(): List<Incident> = withContext(Dispatchers.IO) {
-        val connection = (URL("${ServerConfig.BASE_URL}/api/incidents?device_id=$deviceId").openConnection() as HttpURLConnection).apply {
+        val auth = authHeader()
+        val connection = (URL("${ServerConfig.BASE_URL}/api/incidents").openConnection() as HttpURLConnection).apply {
             connectTimeout = 5_000
             readTimeout = 8_000
+            setRequestProperty("Authorization", auth)
         }
 
         val body = try {
@@ -96,6 +98,24 @@ class IncidentRepository(context: Context) {
                 hospitalName = o.optString("hospital_name").takeIf { it.isNotBlank() && it != "null" },
                 hospitalPhone = o.optString("hospital_phone").takeIf { it.isNotBlank() && it != "null" },
             )
+        }.distinctBy { it.id } // satu id = satu baris (LazyColumn crash kalau key ganda)
+    }
+
+    /** Hapus semua laporan milik instalasi ini di server. true kalau berhasil. */
+    suspend fun deleteAll(): Boolean = withContext(Dispatchers.IO) {
+        val auth = authHeader()
+        val connection = (URL("${ServerConfig.BASE_URL}/api/incidents").openConnection() as HttpURLConnection).apply {
+            requestMethod = "DELETE"
+            connectTimeout = 5_000
+            readTimeout = 8_000
+            setRequestProperty("Authorization", auth)
+        }
+        try {
+            connection.responseCode in 200..299
+        } catch (_: Exception) {
+            false
+        } finally {
+            connection.disconnect()
         }
     }
 

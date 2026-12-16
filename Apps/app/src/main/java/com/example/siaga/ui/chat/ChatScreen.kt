@@ -8,39 +8,52 @@ import android.os.Bundle
 import android.telecom.TelecomManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -50,39 +63,64 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.example.siaga.R
+import com.example.siaga.data.EmergencyContactsPreferences
 import com.example.siaga.data.model.EmergencyState
 import com.example.siaga.data.model.Hospital
+import com.example.siaga.ui.components.KeepScreenOn
 import com.example.siaga.ui.components.SiagaBackdrop
-import com.example.siaga.ui.theme.GlassBorder
-import com.example.siaga.ui.theme.GlassFill
-import com.example.siaga.ui.theme.GlassFillStrong
-import com.example.siaga.ui.theme.SiagaInputScrim
+import com.example.siaga.ui.components.SiagaButton
+import com.example.siaga.ui.components.SiagaButtonStyle
+import com.example.siaga.ui.components.SiagaCard
+import com.example.siaga.ui.components.SiagaOverline
+import com.example.siaga.ui.components.splitDistanceText
+import com.example.siaga.ui.components.SiagaDistance
+import com.example.siaga.ui.components.SiagaStatusPill
+import com.example.siaga.ui.components.rememberReduceMotion
+import com.example.siaga.ui.theme.MinTouchTarget
+import com.example.siaga.ui.theme.SiagaAmber
+import com.example.siaga.ui.theme.SiagaOutline
 import com.example.siaga.ui.theme.SiagaOverlayScrim
-import com.example.siaga.ui.theme.SiagaRingActiveInner
-import com.example.siaga.ui.theme.SiagaRingActiveOuter
-import com.example.siaga.ui.theme.SiagaRingIdle
-import com.example.siaga.ui.theme.SiagaStatusConnected
-import com.example.siaga.ui.theme.SiagaStatusConnecting
-import com.example.siaga.ui.theme.SiagaTextDim
-import com.example.siaga.ui.theme.SiagaTextDimmer
-import com.example.siaga.ui.theme.SiagaTextNavIdle
+import com.example.siaga.ui.theme.SiagaRed
+import com.example.siaga.ui.theme.SiagaRedContainer
+import com.example.siaga.ui.theme.SiagaRedText
+import com.example.siaga.ui.theme.SiagaSpace
+import com.example.siaga.ui.theme.SiagaSurface
+import com.example.siaga.ui.theme.SiagaTeal
+import com.example.siaga.ui.theme.SiagaTextPrimary
+import com.example.siaga.ui.theme.SiagaTextSecondary
+import com.example.siaga.ui.theme.SiagaTextTertiary
 import kotlinx.coroutines.delay
-
-/** Tinggi frame Figma "SIAGA - 05 SOS Recording (Active)". */
-private const val DESIGN_HEIGHT = 891.61f
-
-/** Label lokasi statis untuk demo di chip top bar. */
-private const val LOCATION_LABEL = "Gading Serpong"
 
 /**
  * true  = langsung menelepon saat kondisi kritis (butuh izin CALL_PHONE).
@@ -93,22 +131,32 @@ private const val LOCATION_LABEL = "Gading Serpong"
  */
 private const val AUTO_CALL = true
 
+/** Di bawah tinggi ini (mis. HP 5 inci atau keyboard terbuka) tata letak dipadatkan. */
+private val CompactHeight = 560.dp
+
 /**
- * SIAGA - 05, layar darurat utama.
+ * Layar darurat utama.
  *
- * Figma cuma menggambarkan state "sedang merekam". State lainnya (diam,
- * menganalisis, jawaban AI, kondisi kritis + kartu RS) diturunkan dari bahasa
- * desain yang sama: judul & petunjuk berubah, cincin meredup saat tidak
- * merekam, dan kartu transkrip dipakai ulang untuk menampilkan jawaban AI.
+ * Tata letaknya berbasis Column + weight, bukan koordinat Figma absolut:
+ * headline di atas, tombol mic mengisi sisa ruang di tengah (ukurannya
+ * menyesuaikan layar), lalu kartu jawaban di bawah. Jadi tidak ada yang
+ * bertumpuk di HP pendek, saat ukuran font diperbesar, atau saat keyboard
+ * terbuka.
  */
 @Composable
 fun ChatScreen(
     viewModel: ChatViewModel,
     bottomBar: @Composable () -> Unit,
     startListening: Boolean = false,
+    onOpenEmergencyContacts: () -> Unit = {},
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val voiceLevel = viewModel.voiceLevel.collectAsState()
     val context = LocalContext.current
+    val emergencyContacts by remember { EmergencyContactsPreferences(context).contacts }
+        .collectAsState(initial = emptyList())
+    var showFamilySheet by rememberSaveable { mutableStateOf(false) }
+    val haptics = LocalHapticFeedback.current
 
     val locationPermissions = arrayOf(
         Manifest.permission.ACCESS_FINE_LOCATION,
@@ -144,9 +192,22 @@ fun ChatScreen(
         context.startActivity(Intent(Intent.ACTION_DIAL, uri))
     }
 
-    // Catatan: izin telepon TIDAK diminta di sini. Semua izin dikumpulkan di
-    // layar onboarding (SIAGA-03), jauh sebelum darurat. Kalau user melewati
-    // onboarding, panggilan otomatis turun jadi buka dialer (lihat placeCall).
+    fun startTalking() {
+        if (hasPermission(Manifest.permission.RECORD_AUDIO)) {
+            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+            viewModel.startVoiceInput()
+        } else {
+            micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+        }
+    }
+
+    fun stopTalking() {
+        if (uiState.isListening) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        viewModel.stopVoiceInput()
+    }
+
+    // Izin telepon TIDAK diminta di sini. Semua izin dikumpulkan di onboarding,
+    // jauh sebelum darurat. Kalau dilewati, panggilan turun jadi buka dialer.
     LaunchedEffect(Unit) {
         viewModel.effects.collect { effect ->
             when (effect) {
@@ -171,122 +232,635 @@ fun ChatScreen(
         }
     }
 
-    // Jalan mundur kalau mikrofon tidak bisa dipakai. Tidak ada di Figma, tapi
-    // tanpa ini user yang menolak izin mikrofon tidak punya cara melapor.
+    // Jalan alternatif kalau tidak bisa bicara (izin mic ditolak, tempat ramai,
+    // atau korban tidak boleh terdengar).
     var showTypedInput by rememberSaveable { mutableStateOf(false) }
 
-    // Dibuka dari widget SOS: mic langsung menyala tanpa perlu ditahan —
-    // SpeechRecognizer berhenti sendiri saat user diam. rememberSaveable supaya
-    // tidak menyala ulang saat layar diputar.
+    // Dibuka dari widget SOS: mic langsung menyala tanpa perlu ditahan.
     var widgetLaunchHandled by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(startListening) {
         if (startListening && !widgetLaunchHandled) {
             widgetLaunchHandled = true
-            if (hasPermission(Manifest.permission.RECORD_AUDIO)) {
-                viewModel.startVoiceInput()
-            } else {
-                micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
-            }
+            startTalking()
         }
     }
 
-    SiagaBackdrop(designHeight = DESIGN_HEIGHT) {
-        val screenHeight = maxHeight
-        fun y(designY: Float) = screenHeight * (designY / DESIGN_HEIGHT)
+    // Layar jangan meredup selama darurat sedang berjalan.
+    KeepScreenOn(uiState.isListening || uiState.isAnalyzing || uiState.crashCountdown != null)
 
-        TopBar(uiState.connectionStatus, ::y, viewModel::retryConnection)
+    val lastAi = uiState.messages.lastOrNull { it.sender == Sender.AI }
+    val isCritical = lastAi?.state == EmergencyState.CRITICAL
+    // Pesan sistem (info/error) yang muncul SETELAH jawaban AI terakhir.
+    val latestSystem = uiState.messages.lastOrNull()?.takeIf { it.sender == Sender.SYSTEM }
+    val lastUserText = uiState.messages.lastOrNull { it.sender == Sender.USER }?.text
 
-        Box(
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .offset(y = y(173.251f)),
-            contentAlignment = Alignment.TopCenter,
-        ) {
-            StatusHeadline(uiState)
-        }
-
-        Box(
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .offset(y = y(287.344f)),
-        ) {
-            MicEmblem(
-                isListening = uiState.isListening,
-                onPressStart = {
-                    if (hasPermission(Manifest.permission.RECORD_AUDIO)) viewModel.startVoiceInput()
-                    else micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
-                },
-                onPressEnd = viewModel::stopVoiceInput,
-            )
-        }
-
-        if (uiState.isListening) {
-            Box(
+    SiagaBackdrop(glow = if (uiState.isListening || isCritical) SiagaRed else SiagaRed.copy(alpha = 0.6f)) {
+        Column(Modifier.fillMaxSize()) {
+            Column(
                 modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .offset(y = y(566.236f)),
-                contentAlignment = Alignment.TopCenter,
+                    .weight(1f)
+                    .statusBarsPadding(),
             ) {
-                Text(
-                    text = "Ceritakan kondisi korban\ndengan jelas dan tenang",
-                    fontSize = 12.677.sp,
-                    color = SiagaTextDimmer,
-                    textAlign = TextAlign.Center,
-                    lineHeight = 19.015.sp,
+                TopBar(
+                    status = uiState.connectionStatus,
+                    locationLabel = uiState.locationLabel,
+                    onRetry = viewModel::retryConnection,
                 )
+
+                BoxWithConstraints(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .padding(horizontal = SiagaSpace.page),
+                ) {
+                    val compact = maxHeight < CompactHeight
+                    // Kartu jawaban boleh tinggi, tapi mic harus tetap kelihatan.
+                    // Saat kritis kartu berisi instruksi, RS, info untuk petugas,
+                    // dan tombol telepon; mic (yang ikut mengecil) mengalah.
+                    // Di layar pendek tetap 42%: lebih dari itu mic dan tombol
+                    // "Kabari keluarga" terdorong keluar layar. Isi kartu scroll.
+                    // Layar pendek + kondisi kritis: instruksi lebih penting dari
+                    // tombol Untuk saya/Orang lain (baru berguna untuk laporan
+                    // berikutnya), jadi tombol itu disembunyikan dan ruangnya
+                    // dipakai kartu.
+                    val focusOnResponse = compact && isCritical && lastAi != null && !uiState.isListening
+                    val cardMaxHeight = maxHeight * when {
+                        focusOnResponse -> 0.54f
+                        compact -> 0.42f
+                        isCritical -> 0.56f
+                        else -> 0.4f
+                    }
+
+                    Column(
+                        modifier = Modifier.fillMaxSize(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Spacer(Modifier.height(if (compact) SiagaSpace.xs else SiagaSpace.m))
+                        StatusHeadline(uiState, isCritical, lastAi != null, compact)
+                        if (!focusOnResponse) {
+                            Spacer(Modifier.height(if (compact) SiagaSpace.xs else SiagaSpace.s))
+                            ReporterToggle(
+                                forSelf = uiState.forSelf,
+                                enabled = !uiState.isListening && !uiState.isAnalyzing,
+                                onChange = viewModel::setForSelf,
+                            )
+                        }
+
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxWidth(),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            // Di mode fokus mic tidak muat (jadi titik); laporan
+                            // lanjutan tetap bisa lewat "Ketik".
+                            if (!focusOnResponse) {
+                                MicButton(
+                                    isListening = uiState.isListening,
+                                    voiceLevel = voiceLevel,
+                                    onPressStart = ::startTalking,
+                                    onPressEnd = ::stopTalking,
+                                    onToggle = { if (uiState.isListening) stopTalking() else startTalking() },
+                                )
+                            }
+                        }
+
+                        // Satu baris aksi di bawah mic: Batal saat merekam,
+                        // Ketik saat diam. Tingginya tetap, jadi mic tidak loncat.
+                        Box(Modifier.heightIn(min = MinTouchTarget), contentAlignment = Alignment.Center) {
+                            when {
+                                uiState.isListening -> SiagaButton(
+                                    text = "Batal, jangan kirim",
+                                    onClick = viewModel::cancelVoiceInput,
+                                    style = SiagaButtonStyle.Quiet,
+                                )
+                                !showTypedInput -> SiagaButton(
+                                    text = "Tidak bisa bicara? Ketik",
+                                    onClick = { showTypedInput = true },
+                                    style = SiagaButtonStyle.Quiet,
+                                    iconRes = R.drawable.ic_keyboard,
+                                )
+                            }
+                        }
+
+                        Spacer(Modifier.height(SiagaSpace.xs))
+
+                        ResponseArea(
+                            uiState = uiState,
+                            lastAi = lastAi,
+                            isCritical = isCritical,
+                            latestSystem = latestSystem,
+                            lastUserText = lastUserText,
+                            elapsedSeconds = elapsedSeconds,
+                            maxHeight = cardMaxHeight,
+                            onCall = ::placeCall,
+                            onNotifyFamily = { showFamilySheet = true },
+                        )
+
+                        Spacer(Modifier.height(SiagaSpace.s))
+                    }
+                }
             }
-        }
 
-        Box(
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .offset(y = y(612.718f))
-                .padding(horizontal = 21.128.dp),
-        ) {
-            TranscriptCard(
-                uiState = uiState,
-                elapsedSeconds = elapsedSeconds,
-                onCall = ::placeCall,
-                onToggleTypedInput = { showTypedInput = !showTypedInput },
-            )
-        }
-
-        if (uiState.isListening) {
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .offset(y = y(703.569f)),
-            ) {
-                CancelButton(onClick = viewModel::stopVoiceInput)
-            }
-        }
-
-        if (showTypedInput) {
-            // Ditempel di atas keyboard, bukan di dalam kartu: tata letak layar
-            // ini absolut mengikuti Figma, jadi kartunya tidak ikut terangkat
-            // saat keyboard muncul dan input-nya bakal tertutup.
-            Box(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .imePadding()
-                    .background(SiagaInputScrim)
-                    .padding(horizontal = 21.128.dp, vertical = 12.677.dp),
-            ) {
-                TypedInput(
+            if (showTypedInput) {
+                TypedInputBar(
                     onSend = {
                         viewModel.sendMessage(it)
                         showTypedInput = false
                     },
+                    onClose = { showTypedInput = false },
                 )
+            } else {
+                bottomBar()
             }
-        } else {
-            Box(Modifier.align(Alignment.BottomCenter)) { bottomBar() }
+        }
+
+        if (showFamilySheet) {
+            LaunchedEffect(Unit) { viewModel.ensureLocationForFamily() }
+            FamilyNotifySheet(
+                contacts = emergencyContacts,
+                message = familyMessage(
+                    report = lastUserText,
+                    hospitalName = lastAi?.hospital?.name,
+                    latitude = uiState.lastLatitude,
+                    longitude = uiState.lastLongitude,
+                ),
+                onAddContacts = {
+                    showFamilySheet = false
+                    onOpenEmergencyContacts()
+                },
+                onDismiss = { showFamilySheet = false },
+            )
         }
 
         uiState.crashCountdown?.let { seconds ->
-            CrashCountdownOverlay(
-                seconds = seconds,
-                onCancel = viewModel::cancelCrashCountdown,
+            CrashCountdownOverlay(seconds = seconds, onCancel = viewModel::cancelCrashCountdown)
+        }
+    }
+}
+
+/** Merek, lokasi, dan status koneksi. */
+@Composable
+private fun TopBar(
+    status: ConnectionStatus,
+    locationLabel: String?,
+    onRetry: () -> Unit,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = SiagaSpace.page, vertical = SiagaSpace.xs),
+    ) {
+        Text(
+            text = "S!GAP",
+            style = MaterialTheme.typography.titleSmall,
+            color = SiagaTextPrimary,
+            modifier = Modifier.semantics { contentDescription = "SIGAP" },
+        )
+        Spacer(Modifier.width(SiagaSpace.s))
+
+        // Status koneksi selalu tampil utuh; pill lokasi yang mengalah
+        // (dipotong "…") kalau layar sempit atau font diperbesar.
+        Row(
+            modifier = Modifier.weight(1f),
+            horizontalArrangement = Arrangement.End,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (locationLabel != null) {
+                SiagaStatusPill(
+                    label = locationLabel,
+                    dotColor = SiagaTextSecondary,
+                    iconRes = R.drawable.ic_perm_location,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                Spacer(Modifier.width(SiagaSpace.xs))
+            }
+
+            when (status) {
+                ConnectionStatus.CONNECTED -> SiagaStatusPill("Terhubung", SiagaTeal)
+                ConnectionStatus.CONNECTING -> SiagaStatusPill("Menghubungkan…", SiagaAmber)
+                ConnectionStatus.DISCONNECTED -> SiagaStatusPill(
+                    label = "Terputus · Coba lagi",
+                    dotColor = SiagaRedText,
+                    iconRes = R.drawable.ic_refresh,
+                    onClick = onRetry,
+                )
+            }
+        }
+    }
+}
+
+/** Judul besar + petunjuk, berubah mengikuti state. Diumumkan TalkBack saat berubah. */
+@Composable
+private fun StatusHeadline(uiState: ChatUiState, isCritical: Boolean, hasAnswer: Boolean, compact: Boolean) {
+    val (title, subtitle) = when {
+        uiState.isListening -> "Mendengarkan…" to "Bicara dengan jelas. Lepas tombol untuk mengirim."
+        uiState.isAnalyzing -> "Menganalisis…" to "Tunggu sebentar, instruksi segera muncul."
+        isCritical -> "Kondisi kritis" to "Ikuti instruksi di bawah. Kami menghubungkan rumah sakit."
+        hasAnswer -> "Ikuti instruksinya" to "Tahan tombol lagi untuk menjawab atau menambah info."
+        uiState.connectionStatus == ConnectionStatus.DISCONNECTED ->
+            "Belum terhubung" to "Periksa internet, lalu tap “Coba lagi” di atas. Darurat berat: telepon 119."
+        else -> "Siap membantu" to "Tahan tombol merah, lalu ceritakan kondisinya."
+    }
+
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+    ) {
+        Text(
+            text = title,
+            style = if (compact) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.headlineMedium,
+            color = if (isCritical && !uiState.isListening) SiagaRedText else SiagaTextPrimary,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.semantics { heading() },
+        )
+        Spacer(Modifier.height(SiagaSpace.xs))
+        Text(
+            text = subtitle,
+            style = MaterialTheme.typography.bodyMedium,
+            color = SiagaTextSecondary,
+            textAlign = TextAlign.Center,
+            maxLines = if (compact) 2 else 3,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+/**
+ * Tombol SOS: tahan untuk bicara.
+ *
+ * Ukurannya mengikuti ruang yang tersisa (140–280dp). Semua animasi dibaca di
+ * fase gambar (drawBehind / graphicsLayer), jadi saat merekam yang digambar
+ * ulang hanya cincinnya — layar tidak disusun ulang tiap frame. Animasi denyut
+ * dimatikan kalau user memilih "Hapus animasi".
+ *
+ * Untuk TalkBack, tahan-lalu-lepas sulit dilakukan, jadi tombol ini juga punya
+ * aksi ketuk: ketuk dua kali untuk mulai, ketuk dua kali lagi untuk kirim.
+ */
+@Composable
+private fun MicButton(
+    isListening: Boolean,
+    voiceLevel: State<Float>,
+    onPressStart: () -> Unit,
+    onPressEnd: () -> Unit,
+    onToggle: () -> Unit,
+) {
+    val reduceMotion = rememberReduceMotion()
+    var pressed by remember { mutableStateOf(false) }
+    val pressScale by animateFloatAsState(if (pressed) 0.94f else 1f, tween(120), label = "micPress")
+
+    val pulse = if (isListening && !reduceMotion) {
+        rememberInfiniteTransition(label = "micPulse").animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(tween(1_400, easing = LinearEasing), RepeatMode.Restart),
+            label = "micPulseProgress",
+        )
+    } else {
+        null
+    }
+
+    BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        val ring: Dp = min(maxWidth, maxHeight).coerceIn(140.dp, 280.dp)
+        val badge = ring * 0.66f
+        // Warna dibaca di sini (konteks composable), bukan di dalam drawBehind.
+        val red = SiagaRed
+        val outline = SiagaOutline
+
+        Box(
+            modifier = Modifier
+                .size(ring)
+                .drawBehind {
+                    val center = Offset(size.width / 2f, size.height / 2f)
+                    val outer = size.minDimension / 2f
+                    val badgeRadius = outer * 0.66f
+                    val restColor = if (isListening) red.copy(alpha = 0.45f) else outline
+
+                    // Cincin statis
+                    drawCircle(restColor, radius = outer - 1.dp.toPx(), center = center, style = Stroke(1.5.dp.toPx()))
+                    drawCircle(restColor, radius = outer * 0.83f, center = center, style = Stroke(1.dp.toPx()))
+
+                    if (isListening) {
+                        // Cincin level suara: makin keras, makin lebar.
+                        val level = voiceLevel.value
+                        drawCircle(
+                            color = red.copy(alpha = 0.22f),
+                            radius = badgeRadius + (outer - badgeRadius) * (0.15f + 0.85f * level),
+                            center = center,
+                        )
+                        // Denyut keluar dari tepi tombol.
+                        pulse?.let {
+                            val p = it.value
+                            drawCircle(
+                                color = red.copy(alpha = 0.5f * (1f - p)),
+                                radius = badgeRadius + (outer - badgeRadius) * p,
+                                center = center,
+                                style = Stroke(2.dp.toPx()),
+                            )
+                        }
+                    }
+                }
+                .semantics {
+                    role = Role.Button
+                    contentDescription = if (isListening) {
+                        "Sedang merekam laporan. Ketuk dua kali untuk berhenti dan mengirim."
+                    } else {
+                        "Tombol darurat. Tahan untuk bicara, atau ketuk dua kali untuk mulai merekam."
+                    }
+                    onClick(label = if (isListening) "kirim laporan" else "mulai merekam") {
+                        onToggle()
+                        true
+                    }
+                }
+                .pointerInput(Unit) {
+                    detectTapGestures(
+                        onPress = {
+                            pressed = true
+                            onPressStart()
+                            try {
+                                tryAwaitRelease()
+                            } finally {
+                                pressed = false
+                                onPressEnd()
+                            }
+                        },
+                    )
+                },
+            contentAlignment = Alignment.Center,
+        ) {
+            Image(
+                painter = painterResource(R.drawable.mic_badge),
+                contentDescription = null,
+                modifier = Modifier
+                    .size(badge)
+                    .graphicsLayer {
+                        scaleX = pressScale
+                        scaleY = pressScale
+                    },
+            )
+        }
+    }
+}
+
+/** Kartu di bawah mic: transkrip, proses analisis, instruksi AI, atau kartu RS. */
+@Composable
+private fun ResponseArea(
+    uiState: ChatUiState,
+    lastAi: ChatMessage?,
+    isCritical: Boolean,
+    latestSystem: ChatMessage?,
+    lastUserText: String?,
+    elapsedSeconds: Int,
+    maxHeight: Dp,
+    onCall: (String) -> Unit,
+    onNotifyFamily: () -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(SiagaSpace.xs)) {
+        when {
+            uiState.isListening -> TranscriptCard(uiState.partialTranscript, elapsedSeconds, maxHeight)
+            uiState.isAnalyzing -> AnalyzingCard(lastUserText)
+            else -> {
+                latestSystem?.let { SystemNotice(it) }
+                if (lastAi != null) {
+                    val hospital = lastAi.hospital
+                    // Ringkasan medis hanya relevan kalau pasiennya pemilik HP.
+                    val medical = uiState.medicalSummary.takeIf { uiState.lastReportForSelf }
+                    if (isCritical && hospital != null) {
+                        CriticalCard(lastAi.text, hospital, medical, maxHeight - 56.dp, onCall)
+                    } else {
+                        InstructionCard(lastAi.text, isCritical, maxHeight - 56.dp)
+                    }
+                    // "Kabari keluarga" hanya untuk laporan pemilik HP sendiri:
+                    // keluarga yang tersimpan adalah keluarga pemilik HP.
+                    if (uiState.lastReportForSelf) {
+                        SiagaButton(
+                            text = "Kabari keluarga",
+                            onClick = onNotifyFamily,
+                            style = SiagaButtonStyle.Secondary,
+                            iconRes = R.drawable.ic_group,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TranscriptCard(text: String?, elapsedSeconds: Int, maxHeight: Dp) {
+    SiagaCard {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            SiagaOverline("Yang kami dengar", SiagaTextTertiary, Modifier.weight(1f))
+            Box(Modifier.size(8.dp).background(SiagaRedText, CircleShape))
+            Spacer(Modifier.width(SiagaSpace.xs))
+            Text(
+                text = "%02d:%02d".format(elapsedSeconds / 60, elapsedSeconds % 60),
+                style = MaterialTheme.typography.labelMedium,
+                color = SiagaRedText,
+                modifier = Modifier.semantics { contentDescription = "Durasi rekaman $elapsedSeconds detik" },
+            )
+        }
+        Spacer(Modifier.height(SiagaSpace.xs))
+        Text(
+            text = text ?: "Mulai bicara…",
+            style = MaterialTheme.typography.bodyLarge,
+            color = if (text != null) SiagaTextPrimary else SiagaTextTertiary,
+            modifier = Modifier
+                .heightIn(max = maxHeight)
+                .verticalScroll(rememberScrollState()),
+        )
+    }
+}
+
+@Composable
+private fun AnalyzingCard(lastUserText: String?) {
+    SiagaCard {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            CircularProgressIndicator(color = SiagaTeal, strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(SiagaSpace.s))
+            Text("Menganalisis laporanmu…", style = MaterialTheme.typography.bodyMedium, color = SiagaTextPrimary)
+        }
+        if (lastUserText != null) {
+            Spacer(Modifier.height(SiagaSpace.xs))
+            Text(
+                text = "“$lastUserText”",
+                style = MaterialTheme.typography.bodySmall,
+                color = SiagaTextSecondary,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+@Composable
+private fun InstructionCard(text: String, isCritical: Boolean, maxHeight: Dp) {
+    SiagaCard(
+        containerColor = if (isCritical) SiagaRedContainer else SiagaSurface,
+        borderColor = if (isCritical) SiagaRed else SiagaOutline,
+    ) {
+        SiagaOverline(
+            text = if (isCritical) "Kondisi kritis" else "Instruksi",
+            color = if (isCritical) SiagaRedText else SiagaTeal,
+        )
+        Spacer(Modifier.height(SiagaSpace.xs))
+        Text(
+            text = text,
+            style = MaterialTheme.typography.bodyLarge,
+            color = SiagaTextPrimary,
+            modifier = Modifier
+                .heightIn(max = maxHeight)
+                .verticalScroll(rememberScrollState()),
+        )
+    }
+}
+
+/**
+ * Kondisi kritis + RS ditemukan. Tombol telepon sengaja DI LUAR area gulir,
+ * jadi selalu kelihatan berapa pun panjang instruksinya.
+ */
+@Composable
+private fun CriticalCard(
+    instruction: String,
+    hospital: Hospital,
+    medicalSummary: String?,
+    maxHeight: Dp,
+    onCall: (String) -> Unit,
+) {
+    SiagaCard(containerColor = SiagaRedContainer, borderColor = SiagaRed) {
+        Column(
+            modifier = Modifier
+                .heightIn(max = maxHeight - 72.dp)
+                .verticalScroll(rememberScrollState()),
+        ) {
+            SiagaOverline("Kondisi kritis", SiagaRedText)
+            Spacer(Modifier.height(SiagaSpace.xs))
+            Text(instruction, style = MaterialTheme.typography.bodyLarge, color = SiagaTextPrimary)
+            Spacer(Modifier.height(SiagaSpace.m))
+            val distance = splitDistanceText(hospital.distance)
+            Row(verticalAlignment = Alignment.Top) {
+                Column(Modifier.weight(1f)) {
+                    Text("Rumah sakit terdekat", style = MaterialTheme.typography.labelMedium, color = SiagaTextSecondary)
+                    Text(hospital.name, style = MaterialTheme.typography.titleMedium, color = SiagaTextPrimary)
+                    Text(
+                        text = if (distance == null && hospital.distance.isNotBlank()) {
+                            "${hospital.address} • ${hospital.distance}"
+                        } else {
+                            hospital.address
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = SiagaTextSecondary,
+                    )
+                }
+                if (distance != null) {
+                    Spacer(Modifier.width(SiagaSpace.s))
+                    SiagaDistance(value = distance.first, unit = distance.second, large = true)
+                }
+            }
+            // Panggilan ke RS adalah telepon biasa (suara AI tidak bisa masuk),
+            // jadi ringkasan ditampilkan untuk dibacakan user/orang di sekitar.
+            if (medicalSummary != null) {
+                Spacer(Modifier.height(SiagaSpace.m))
+                SiagaOverline("Sampaikan ke petugas RS", SiagaRedText)
+                Spacer(Modifier.height(SiagaSpace.xxs))
+                Text(medicalSummary, style = MaterialTheme.typography.bodyMedium, color = SiagaTextPrimary)
+            }
+        }
+        Spacer(Modifier.height(SiagaSpace.s))
+        SiagaButton(
+            text = "Telepon ${hospital.phone}",
+            onClick = { onCall(hospital.phone) },
+            iconRes = R.drawable.ic_call,
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}
+
+/** Info / error dari aplikasi (izin ditolak, GPS gagal, laporan dibatalkan). */
+@Composable
+private fun SystemNotice(message: ChatMessage) {
+    val color = if (message.isError) SiagaRedText else SiagaTextSecondary
+    Row(
+        verticalAlignment = Alignment.Top,
+        modifier = Modifier
+            .fillMaxWidth()
+            .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+    ) {
+        if (message.isError) {
+            Icon(
+                painter = painterResource(R.drawable.ic_warning),
+                contentDescription = "Peringatan",
+                tint = color,
+                modifier = Modifier
+                    .padding(top = 2.dp)
+                    .size(18.dp),
+            )
+            Spacer(Modifier.width(SiagaSpace.xs))
+        }
+        Text(message.text, style = MaterialTheme.typography.bodySmall, color = color)
+    }
+}
+
+/**
+ * Input ketik. Menempel di atas keyboard (dan di atas bar navigasi sistem
+ * saat keyboard tertutup), langsung fokus begitu dibuka.
+ */
+@Composable
+private fun TypedInputBar(onSend: (String) -> Unit, onClose: () -> Unit) {
+    var input by rememberSaveable { mutableStateOf("") }
+    val focusRequester = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focusRequester.requestFocus() }
+
+    fun send() {
+        if (input.isNotBlank()) {
+            onSend(input)
+            input = ""
+        }
+    }
+
+    Surface(color = SiagaSurface) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars))
+                .padding(start = SiagaSpace.page, end = SiagaSpace.xs, top = SiagaSpace.s, bottom = SiagaSpace.s),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                OutlinedTextField(
+                    value = input,
+                    onValueChange = { input = it },
+                    placeholder = { Text("Contoh: ada orang pingsan di jalan", color = SiagaTextTertiary) },
+                    textStyle = MaterialTheme.typography.bodyMedium.copy(color = SiagaTextPrimary),
+                    maxLines = 4,
+                    shape = MaterialTheme.shapes.extraSmall,
+                    keyboardOptions = KeyboardOptions(
+                        capitalization = KeyboardCapitalization.Sentences,
+                        imeAction = ImeAction.Send,
+                    ),
+                    keyboardActions = KeyboardActions(onSend = { send() }),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = SiagaTextSecondary,
+                        unfocusedBorderColor = SiagaTextTertiary,
+                        cursorColor = SiagaRedText,
+                    ),
+                    modifier = Modifier
+                        .weight(1f)
+                        .focusRequester(focusRequester),
+                )
+                IconButton(onClick = ::send, enabled = input.isNotBlank()) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_send),
+                        contentDescription = "Kirim laporan",
+                        tint = if (input.isNotBlank()) SiagaRedText else SiagaTextTertiary,
+                    )
+                }
+            }
+            SiagaButton(
+                text = "Tutup, pakai suara",
+                onClick = onClose,
+                style = SiagaButtonStyle.Quiet,
             )
         }
     }
@@ -295,9 +869,9 @@ fun ChatScreen(
 /**
  * Muncul saat benturan keras terdeteksi.
  *
- * Sengaja menutup seluruh layar: aplikasi ini menelepon otomatis saat kritis,
- * jadi user harus benar-benar sadar dan punya kesempatan membatalkan sebelum
- * laporan terkirim.
+ * Menutup seluruh layar: aplikasi menelepon otomatis saat kritis, jadi user
+ * harus sadar dan punya kesempatan membatalkan sebelum laporan terkirim.
+ * Tombol batal dibuat besar dan berada di jangkauan jempol (bagian bawah).
  */
 @Composable
 private fun CrashCountdownOverlay(seconds: Int, onCancel: () -> Unit) {
@@ -307,355 +881,64 @@ private fun CrashCountdownOverlay(seconds: Int, onCancel: () -> Unit) {
             .background(SiagaOverlayScrim)
             // Telan semua sentuhan supaya tombol di bawahnya tidak tertekan
             .pointerInput(Unit) { detectTapGestures { } },
-        contentAlignment = Alignment.Center,
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.padding(horizontal = 25.354.dp),
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .windowInsetsPadding(WindowInsets.navigationBars)
+                .padding(horizontal = SiagaSpace.page, vertical = SiagaSpace.l),
         ) {
+            Spacer(Modifier.weight(1f))
             Text(
                 text = "Benturan terdeteksi",
-                fontWeight = FontWeight.Bold,
-                fontSize = 27.467.sp,
-                color = MaterialTheme.colorScheme.onBackground,
+                style = MaterialTheme.typography.headlineMedium,
+                color = SiagaTextPrimary,
                 textAlign = TextAlign.Center,
+                modifier = Modifier.semantics { heading() },
             )
-            Spacer(Modifier.height(12.677.dp))
+            Spacer(Modifier.height(SiagaSpace.xs))
             Text(
                 text = "Laporan darurat dikirim otomatis dalam",
-                fontSize = 13.733.sp,
-                color = SiagaTextDim,
+                style = MaterialTheme.typography.bodyMedium,
+                color = SiagaTextSecondary,
                 textAlign = TextAlign.Center,
             )
-            Spacer(Modifier.height(21.128.dp))
-
+            Spacer(Modifier.height(SiagaSpace.l))
             Box(
                 modifier = Modifier
-                    .size(126.769.dp)
-                    .border(2.113.dp, MaterialTheme.colorScheme.primary, CircleShape),
+                    .size(136.dp)
+                    .border(3.dp, SiagaRed, CircleShape)
+                    .semantics(mergeDescendants = true) {
+                        liveRegion = LiveRegionMode.Assertive
+                        contentDescription = "$seconds detik"
+                    },
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
                     text = "$seconds",
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 46.482.sp,
-                    color = MaterialTheme.colorScheme.primary,
+                    style = TextStyle(fontSize = 56.sp, fontWeight = FontWeight.Bold),
+                    color = SiagaRedText,
                 )
             }
-
-            Spacer(Modifier.height(29.579.dp))
-
-            Box(
+            Spacer(Modifier.weight(1f))
+            SiagaButton(
+                text = "Saya tidak apa-apa, batalkan",
+                onClick = onCancel,
+                style = SiagaButtonStyle.Secondary,
                 modifier = Modifier
-                    .size(width = 211.282.dp, height = 52.821.dp)
-                    .background(GlassFillStrong, RoundedCornerShape(26.41.dp))
-                    .border(1.585.dp, GlassBorder, RoundedCornerShape(26.41.dp))
-                    .clickable(onClick = onCancel),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = "Saya tidak apa-apa",
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 14.79.sp,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-            }
-        }
-    }
-}
-
-/** Status koneksi, nama aplikasi, dan chip lokasi. */
-@Composable
-private fun androidx.compose.foundation.layout.BoxScope.TopBar(
-    status: ConnectionStatus,
-    y: (Float) -> androidx.compose.ui.unit.Dp,
-    onRetry: () -> Unit,
-) {
-    val (dotColor, label) = when (status) {
-        ConnectionStatus.CONNECTED -> SiagaStatusConnected to "Terhubung"
-        ConnectionStatus.CONNECTING -> SiagaStatusConnecting to "Menghubungkanâ€¦"
-        ConnectionStatus.DISCONNECTED -> MaterialTheme.colorScheme.primary to "Terputus"
-    }
-
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .align(Alignment.TopEnd)
-            .offset(x = (-21.128).dp, y = y(47.538f))
-            .clickable(enabled = status == ConnectionStatus.DISCONNECTED, onClick = onRetry),
-    ) {
-        Box(Modifier.size(8.451.dp).background(dotColor, CircleShape))
-        Spacer(Modifier.width(6.338.dp))
-        Text(label, fontSize = 11.621.sp, color = SiagaTextDim)
-    }
-
-    Text(
-        text = "SIGAP",
-        fontWeight = FontWeight.Bold,
-        fontSize = 11.621.sp,
-        color = SiagaTextDimmer,
-        modifier = Modifier
-            .align(Alignment.TopStart)
-            .offset(x = 25.354.dp, y = y(89.795f)),
-    )
-
-    // Chip lokasi. Di Figma chip ini kosong (cuma pin), teksnya belum diisi â€”
-    // di sini diisi nama lokasi, karena itu jelas maksudnya.
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.Center,
-        modifier = Modifier
-            .align(Alignment.TopEnd)
-            .offset(x = (-21.128).dp, y = y(84.513f))
-            .height(27.467.dp)
-            .background(GlassFill, MaterialTheme.shapes.small)
-            .border(1.056.dp, GlassBorder, MaterialTheme.shapes.small)
-            .padding(horizontal = 12.677.dp),
-    ) {
-        Image(
-            painter = painterResource(R.drawable.ic_pin_small),
-            contentDescription = null,
-            modifier = Modifier.size(8.652.dp),
-        )
-        Spacer(Modifier.width(6.338.dp))
-        Text(LOCATION_LABEL, fontSize = 10.564.sp, color = SiagaTextNavIdle)
-    }
-}
-
-/** Judul besar + baris petunjuk, berubah mengikuti state. */
-@Composable
-private fun StatusHeadline(uiState: ChatUiState) {
-    val (title, subtitle) = when {
-        uiState.isListening -> "Kami sedang\nmendengarkan..." to "Jangan tutup aplikasi ini"
-        uiState.isAnalyzing -> "AI sedang\nmenganalisis..." to "Mohon tunggu sebentar"
-        else -> "Siap membantu\nkapan saja." to "Tahan tombol untuk melapor"
-    }
-
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(
-            text = title,
-            fontWeight = FontWeight.Bold,
-            fontSize = 27.467.sp,
-            lineHeight = 33.805.sp,
-            color = MaterialTheme.colorScheme.onBackground,
-            textAlign = TextAlign.Center,
-        )
-        Spacer(Modifier.height(12.677.dp))
-        Text(subtitle, fontSize = 13.733.sp, color = SiagaTextDim)
-    }
-}
-
-/** Dua cincin sepusat + lencana mic. Ditahan untuk merekam. */
-@Composable
-private fun MicEmblem(
-    isListening: Boolean,
-    onPressStart: () -> Unit,
-    onPressEnd: () -> Unit,
-) {
-    val outer = if (isListening) SiagaRingActiveOuter else SiagaRingIdle
-    val inner = if (isListening) SiagaRingActiveInner else SiagaRingIdle
-
-    Box(
-        modifier = Modifier.size(312.697.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Box(Modifier.size(312.697.dp).border(1.585.dp, outer, CircleShape))
-        Box(Modifier.size(249.313.dp).border(1.056.dp, inner, CircleShape))
-
-        Box(
-            modifier = Modifier
-                .size(211.282.dp) // Mic Hotspot (41:19) â€” area sentuh
-                .pointerInput(Unit) {
-                    detectTapGestures(
-                        onPress = {
-                            onPressStart()
-                            try {
-                                tryAwaitRelease()
-                            } finally {
-                                onPressEnd()
-                            }
-                        }
-                    )
-                },
-            contentAlignment = Alignment.Center,
-        ) {
-            Image(
-                painter = painterResource(R.drawable.mic_badge),
-                contentDescription = "Tahan untuk berbicara",
-                modifier = Modifier.size(190.154.dp),
+                    .fillMaxWidth()
+                    .heightIn(min = 64.dp),
             )
-        }
-
-        Text(
-            text = if (isListening) "LEPASKAN" else "TAHAN",
-            fontWeight = FontWeight.Bold,
-            fontSize = 10.564.sp,
-            color = Color.White.copy(alpha = 0.6f),
-            modifier = Modifier.offset(y = 65.4.dp), // 509.19 - 443.69 (pusat lencana)
-        )
-    }
-}
-
-/**
- * Kartu transkrip. Saat merekam menampilkan ucapan yang sedang ditangkap;
- * selain itu menampilkan jawaban AI terakhir beserta kartu RS bila ada.
- */
-@Composable
-private fun TranscriptCard(
-    uiState: ChatUiState,
-    elapsedSeconds: Int,
-    onCall: (String) -> Unit,
-    onToggleTypedInput: () -> Unit,
-) {
-    val lastAi = uiState.messages.lastOrNull { it.sender == Sender.AI }
-    val lastSystemError = uiState.messages.lastOrNull { it.isError }
-
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(GlassFill, RoundedCornerShape(14.79.dp))
-            .border(1.056.dp, GlassBorder, RoundedCornerShape(14.79.dp))
-            .padding(horizontal = 16.903.dp, vertical = 13.733.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+            Spacer(Modifier.height(SiagaSpace.xs))
             Text(
-                text = "TRANSKRIP",
-                fontWeight = FontWeight.Bold,
-                fontSize = 9.508.sp,
-                color = SiagaTextDimmer,
-                modifier = Modifier.weight(1f),
-            )
-            if (uiState.isListening) {
-                Box(Modifier.size(6.338.dp).background(MaterialTheme.colorScheme.primary, CircleShape))
-                Spacer(Modifier.width(10.564.dp))
-                Text(
-                    text = "%02d:%02d".format(elapsedSeconds / 60, elapsedSeconds % 60),
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 11.621.sp,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-            } else {
-                Icon(
-                    painter = painterResource(R.drawable.ic_keyboard),
-                    contentDescription = "Ketik manual",
-                    tint = SiagaTextNavIdle,
-                    modifier = Modifier
-                        .size(16.903.dp)
-                        .clickable(onClick = onToggleTypedInput),
-                )
-            }
-        }
-
-        Spacer(Modifier.height(8.451.dp))
-
-        val body = when {
-            uiState.isListening -> uiState.partialTranscript ?: "Mendengarkan¦"
-            lastSystemError != null && lastAi == null -> lastSystemError.text
-            lastAi != null -> lastAi.text
-            else -> "Tahan tombol merah dan ceritakan kondisi korban."
-        }
-
-        Column(
-            modifier = Modifier
-                .heightIn(max = 132.dp)
-                .verticalScroll(rememberScrollState()),
-        ) {
-            if (lastAi?.state == EmergencyState.CRITICAL && !uiState.isListening) {
-                Text(
-                    text = "KONDISI KRITIS",
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 9.508.sp,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-                Spacer(Modifier.height(4.226.dp))
-            }
-            Text(
-                text = body,
-                fontSize = 12.677.sp,
-                lineHeight = 19.015.sp,
-                color = if (uiState.isListening || lastAi != null) MaterialTheme.colorScheme.onSurface else SiagaTextDimmer,
-            )
-            lastAi?.hospital?.takeIf { !uiState.isListening }?.let { hospital ->
-                Spacer(Modifier.height(10.564.dp))
-                HospitalRow(hospital, onCall)
-            }
-        }
-
-    }
-}
-
-@Composable
-private fun HospitalRow(hospital: Hospital, onCall: (String) -> Unit) {
-    Column {
-        Text(
-            text = hospital.name,
-            fontWeight = FontWeight.Bold,
-            fontSize = 12.677.sp,
-            color = MaterialTheme.colorScheme.onSurface,
-        )
-        Text(
-            text = "${hospital.address} â€¢ ${hospital.distance}",
-            fontSize = 10.564.sp,
-            color = SiagaTextNavIdle,
-        )
-        Spacer(Modifier.height(6.338.dp))
-        Button(
-            onClick = { onCall(hospital.phone) },
-            shape = MaterialTheme.shapes.extraSmall,
-            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-            contentPadding = PaddingValues(horizontal = 12.677.dp),
-            modifier = Modifier.height(33.805.dp),
-        ) {
-            Text(
-                text = "Telepon ${hospital.phone}",
-                fontWeight = FontWeight.Bold,
-                fontSize = 11.621.sp,
-                color = MaterialTheme.colorScheme.onSurface,
+                text = "Kalau tidak dibatalkan, laporan dan lokasimu dikirim.",
+                style = MaterialTheme.typography.bodySmall,
+                color = SiagaTextTertiary,
+                textAlign = TextAlign.Center,
             )
         }
     }
 }
 
-@Composable
-private fun TypedInput(onSend: (String) -> Unit) {
-    var input by rememberSaveable { mutableStateOf("") }
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        OutlinedTextField(
-            value = input,
-            onValueChange = { input = it },
-            placeholder = { Text("Ketik keadaan darurat¦", fontSize = 12.677.sp, color = SiagaTextNavIdle) },
-            textStyle = androidx.compose.ui.text.TextStyle(fontSize = 12.677.sp, color = MaterialTheme.colorScheme.onSurface),
-            singleLine = true,
-            shape = MaterialTheme.shapes.extraSmall,
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = MaterialTheme.colorScheme.primary,
-                unfocusedBorderColor = GlassBorder,
-                cursorColor = MaterialTheme.colorScheme.primary,
-            ),
-            modifier = Modifier.weight(1f),
-        )
-        Spacer(Modifier.width(8.451.dp))
-        Icon(
-            painter = painterResource(R.drawable.ic_send),
-            contentDescription = "Kirim",
-            tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier
-                .size(21.128.dp)
-                .clickable(enabled = input.isNotBlank()) { onSend(input); input = "" },
-        )
-    }
-}
-
-@Composable
-private fun CancelButton(onClick: () -> Unit) {
-    Box(
-        modifier = Modifier
-            .size(width = 158.462.dp, height = 46.482.dp)
-            .background(GlassFillStrong, MaterialTheme.shapes.large)
-            .border(1.585.dp, MaterialTheme.colorScheme.primary, MaterialTheme.shapes.large)
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text("Batalkan", fontWeight = FontWeight.Bold, fontSize = 14.79.sp, color = MaterialTheme.colorScheme.primary)
-    }
-}
