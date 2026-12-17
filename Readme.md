@@ -25,8 +25,8 @@ In an accident or a medical emergency, people panic: they don't know what to do,
 
 ## 📲 Try It Now (Download APK)
 
-> ### [⬇️ Download S!GAP.apk](https://github.com/Morax8/SIGAP/releases/download/v1.3/SIGAP.apk)
-> Android 7.0+ · ±18 MB · the backend is already running on our server — **no setup required**
+> ### [⬇️ Download S!GAP.apk](https://github.com/Morax8/SIGAP/releases/download/v1.4/SIGAP.apk)
+> Android 7.0+ · ±19 MB · the backend is already running on our server — **no setup required**
 
 **How to install:**
 1. Open the link above on an Android phone → the APK downloads.
