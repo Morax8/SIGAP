@@ -6,8 +6,11 @@ const {
   getNearbyHospitals,
 } = require("../models/hospitalModel");
 const {
+  STATUSES,
   createIncident,
   listIncidents,
+  updateIncident,
+  deleteIncident,
   deleteIncidents,
 } = require("../models/incidentModel");
 const { analyzeEmergency } = require("../services/aiService");
@@ -18,6 +21,13 @@ const {
 } = require("../security/auth");
 
 const router = express.Router();
+
+// Tanggal ISO dari app; null kalau kosong/tidak valid.
+function validDate(value) {
+  if (typeof value !== "string" && typeof value !== "number") return null;
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date.toISOString();
+}
 
 // ENDPOINT 1: HEALTH CHECK
 
@@ -125,6 +135,10 @@ router.post("/incidents", async (req, res) => {
       report,
       instruction,
       state,
+      note,
+      status,
+      createdAt,
+      updatedAt,
       hospitalName,
       hospitalPhone,
       latitude,
@@ -137,6 +151,9 @@ router.post("/incidents", async (req, res) => {
         .status(400)
         .json({ error: "clientId, report, dan token instalasi wajib diisi" });
     }
+    if (status != null && !STATUSES.includes(status)) {
+      return res.status(400).json({ error: "status tidak dikenal" });
+    }
 
     const saved = await createIncident({
       clientId,
@@ -145,6 +162,10 @@ router.post("/incidents", async (req, res) => {
       report,
       instruction,
       state,
+      note: note ?? null,
+      status: status ?? "ONGOING",
+      createdAt: validDate(createdAt),
+      updatedAt: validDate(updatedAt),
       hospitalName,
       hospitalPhone,
       latitude,
@@ -176,7 +197,57 @@ router.get("/incidents", requireOwner, async (req, res) => {
   }
 });
 
-// ENDPOINT 8: HAPUS SEMUA LAPORAN MILIK INSTALASI INI
+// ENDPOINT 8: UBAH CATATAN & STATUS SATU LAPORAN (UPDATE)
+
+// PATCH /api/incidents/:clientId
+// Body: { note, status: "ONGOING" | "RESOLVED", updatedAt: ISO 8601 }
+// Yang paling baru menang: kalau data di server lebih baru dari updatedAt,
+// perubahan diabaikan dan server mengembalikan versinya (applied: false).
+router.patch("/incidents/:clientId", requireOwner, async (req, res) => {
+  try {
+    const { note, status, updatedAt } = req.body || {};
+    const when = validDate(updatedAt);
+    if (!STATUSES.includes(status) || !when) {
+      return res
+        .status(400)
+        .json({ error: "status (ONGOING/RESOLVED) dan updatedAt wajib diisi" });
+    }
+    const cleanNote = typeof note === "string" && note.trim() ? note.trim().slice(0, 1000) : null;
+
+    const result = await updateIncident({
+      ownerHash: req.ownerHash,
+      clientId: req.params.clientId,
+      note: cleanNote,
+      status,
+      updatedAt: when,
+    });
+    if (!result) return res.status(404).json({ error: "Laporan tidak ditemukan" });
+    res.json({ applied: result.applied, data: result.row });
+  } catch (error) {
+    console.error("❌ Update incident error:", error.message);
+    res.status(500).json({ error: "Gagal mengubah laporan" });
+  }
+});
+
+// ENDPOINT 9: HAPUS SATU LAPORAN
+
+// DELETE /api/incidents/:clientId - 404 juga dianggap berhasil oleh app
+// (laporannya memang sudah tidak ada).
+router.delete("/incidents/:clientId", requireOwner, async (req, res) => {
+  try {
+    const deleted = await deleteIncident({
+      ownerHash: req.ownerHash,
+      clientId: req.params.clientId,
+    });
+    if (!deleted) return res.status(404).json({ error: "Laporan tidak ditemukan" });
+    res.json({ deleted: 1 });
+  } catch (error) {
+    console.error("❌ Delete incident error:", error.message);
+    res.status(500).json({ error: "Gagal menghapus laporan" });
+  }
+});
+
+// ENDPOINT 10: HAPUS SEMUA LAPORAN MILIK INSTALASI INI
 
 // DELETE /api/incidents - dipanggil dari "Hapus semua data saya" di app.
 router.delete("/incidents", requireOwner, async (req, res) => {

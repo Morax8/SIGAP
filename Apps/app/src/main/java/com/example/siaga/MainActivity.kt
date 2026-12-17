@@ -28,6 +28,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.example.siaga.data.OnboardingPreferences
+import com.example.siaga.data.sync.IncidentSync
 import com.example.siaga.ui.chat.ChatScreen
 import com.example.siaga.ui.chat.ChatViewModel
 import com.example.siaga.ui.chat.ConnectionStatus
@@ -70,6 +71,11 @@ class MainActivity : ComponentActivity() {
         // Pilihan tema dibaca sekali secara sinkron (file kecil, beberapa ms)
         // supaya layar pertama langsung memakai mode yang benar, tanpa kedip
         // gelap -> terang.
+        // Offline-first: kirim perubahan riwayat yang tertunda & jadwalkan
+        // sinkron berkala. Keduanya menunggu sendiri sampai ada internet.
+        IncidentSync.request(applicationContext)
+        IncidentSync.schedulePeriodic(applicationContext)
+
         val themePreferences = ThemePreferences(applicationContext)
         val initialMode = runBlocking {
             withTimeoutOrNull(300.milliseconds) { themePreferences.mode.first() }
@@ -300,7 +306,7 @@ private fun MainTabs(chatViewModel: ChatViewModel, startListening: Boolean = fal
             RiwayatScreen(
                 bottomBar = bottomBar,
                 // Kirim id laporan saja; layar Detail mengambil datanya sendiri
-                // dari IncidentHistory berdasarkan id ini.
+                // dari database HP (Room) berdasarkan id ini.
                 onIncidentClick = { id -> navController.navigate("incident_detail/$id") },
             )
         }

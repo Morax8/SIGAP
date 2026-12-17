@@ -204,6 +204,12 @@ Maksimal 3 kontak (nama, hubungan, nomor), bisa dipilih dari buku kontak tanpa i
 ### Hapus semua data
 Dialog konfirmasi menyebut apa yang dihapus dan bahwa tidak bisa dikembalikan. Server dihapus dulu (butuh token); kalau offline, user ditawari "Coba lagi nanti" atau "Hapus di HP saja". Setelah itu DataStore dikosongkan, kunci Keystore dihapus, dan app dibuka ulang dari onboarding.
 
+### Riwayat dan Detail laporan
+
+Data dibaca dari Room, jadi Riwayat tetap tampil saat offline. Di bawah judul ada satu `SiagaStatusPill` status sinkron: "Semua laporan tersinkron" (titik teal), "Mengirim N perubahan…" atau "Offline · N perubahan menunggu" (titik kuning), "Offline · menampilkan data di HP" (titik tersier). Kalau ada yang ditolak server, muncul pill kedua "N gagal · Coba lagi" yang bisa ditekan. Kartu menampilkan pill "Selesai" untuk laporan yang sudah ditangani, satu baris "Catatan: …", dan `SyncBadge` (titik + teks) hanya kalau laporannya belum sama dengan server.
+
+Detail laporan punya kartu **Tindak lanjut**: status (Berlangsung = titik kuning, Selesai = titik teal), catatan, status sinkron, dan tombol Secondary "Ubah catatan & status" yang membuka bottom sheet (dua `SiagaChoiceChip` + `SiagaTextField` multi-baris, Simpan Primary, Batal Quiet). Tombol Quiet "Hapus laporan" di paling bawah membuka dialog konfirmasi yang menyebut bahwa laporan dihapus dari HP dan server.
+
 ### Faskes
 Daftar RS dalam radius wilayah (Jakarta 10 km, Depok 12 km, Tangerang Raya dan Bekasi 15 km, Bogor 25 km; diatur di backend).
 - **RS terdekat** (hanya kalau lokasi terbaca): kartu utama dengan label "Paling dekat", jarak besar, tombol **Telepon merah** (satu-satunya tombol merah di layar) dan "Rute" bergaris setinggi tombol utama. Berdampingan, atau ditumpuk kalau sempit/font besar.
@@ -261,3 +267,4 @@ Diuji di 411×891dp (A50s) dan 360×640dp dengan font 130%. Tidak ada ukuran tet
 | 2026-12-15 | Profil jadi tab keempat di nav bawah (ikon orang bergaris, sama gaya dengan ikon nav lain); tombol Profil di header Riwayat dihapus. `SiagaSubpage` mendapat slot `navBar`. |
 | 2026-12-15 | Unslop Faskes dan palet: teks abu netral, teal `#4FC9B0` hanya untuk status, kuning `#E9B44C`, judul SemiBold, label bagian tanpa huruf kapital, `SiagaDistance`, Faskes dengan satu kartu RS terdekat + baris ringkas. Warna latar dan permukaan sengaja tidak diubah. |
 | 2026-12-15 | Fitur profil: onboarding 3 langkah, Profil medis, toggle Untuk saya / Orang lain, Kabari keluarga, Kontak darurat, Info medis layar kunci, FAQ & Tentang, Kebijakan privasi, Hapus semua data. Komponen form baru di `SiagaForm.kt`. |
+| 2026-12-17 | Riwayat offline-first (Room + WorkManager): baris status sinkron, `SyncBadge`, kartu Tindak lanjut dengan edit catatan & status, hapus per laporan. `ReporterChip` dipindah ke komponen bersama `SiagaChoiceChip`. |

@@ -62,8 +62,8 @@ private val FAQS = listOf(
     ),
     Faq(
         "Data apa yang dikirim dan ke mana?",
-        "Ke server S!GAP: teks laporan, lokasi saat melapor, dan token acak HP ini (bukan nomor HP atau " +
-            "nama). Ke AI (Google Gemini): teks laporan dan, hanya kalau kamu izinkan, ringkasan profil " +
+        "Ke server S!GAP: teks laporan, lokasi saat melapor, catatan & status tindak lanjut yang kamu isi, " +
+            "dan token acak HP ini (bukan nomor HP atau nama). Ke AI (Google Gemini): teks laporan dan, hanya kalau kamu izinkan, ringkasan profil " +
             "medis tanpa nama, nomor, atau alamat. Profil medis tidak disimpan di server. Data diri dan " +
             "kontak darurat tidak pernah keluar dari HP.",
     ),
@@ -71,6 +71,12 @@ private val FAQS = listOf(
         "Perlu login?",
         "Tidak. HP ini punya token acak yang hanya diketahui HP ini. Server hanya memberi riwayat " +
             "laporan kepada token tersebut, jadi orang lain tidak bisa membaca laporanmu.",
+    ),
+    Faq(
+        "Riwayat bisa dibuka tanpa internet?",
+        "Bisa. Riwayat disimpan terenkripsi di HP. Catatan, status, dan laporan yang kamu hapus saat " +
+            "offline ditandai \"Menunggu sinkron\" dan dikirim otomatis ke server begitu ada internet, " +
+            "walau app sedang ditutup.",
     ),
     Faq(
         "Bagaimana cara menghapus data saya?",
@@ -160,6 +166,7 @@ private val PRIVACY_SECTIONS = listOf(
     "Data yang kami kumpulkan" to
         "• Teks laporan darurat (hasil suara atau ketikan).\n" +
         "• Lokasi saat kamu melapor.\n" +
+        "• Catatan dan status tindak lanjut yang kamu isi di Riwayat.\n" +
         "• Token acak HP ini, untuk memisahkan riwayat laporanmu dari pengguna lain.\n" +
         "• Ringkasan profil medis, hanya kalau kamu menyalakan \"Bagikan ke AI saat melapor\" dan " +
         "melapor \"Untuk saya\".",
@@ -175,10 +182,10 @@ private val PRIVACY_SECTIONS = listOf(
             "• Render menjalankan server S!GAP.\n" +
             "Saat kondisi kritis, S!GAP menelepon rumah sakit lewat panggilan telepon biasa.",
     "Penyimpanan" to
-        "Riwayat laporan disimpan di server sampai kamu menghapusnya. Profil medis yang dikirim ke AI " +
+        "Riwayat laporan disimpan di server dan, terenkripsi, di HP ini sampai kamu menghapusnya. Profil medis yang dikirim ke AI " +
             "tidak disimpan di server S!GAP.",
     "Hak kamu" to
-        "Kamu bisa melihat riwayat laporan di menu Riwayat, mengubah atau menghapus data diri dan profil " +
+        "Kamu bisa melihat, memberi catatan, dan menghapus laporan di menu Riwayat, mengubah atau menghapus data diri dan profil " +
             "medis kapan saja, dan menghapus semua data lewat Profil → Hapus semua data saya.",
 )
 

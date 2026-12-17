@@ -3,7 +3,6 @@ package com.example.siaga.ui.chat
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.siaga.data.IncidentHistory
 import com.example.siaga.data.IncidentRepository
 import com.example.siaga.data.MedicalProfile
 import com.example.siaga.data.MedicalProfilePreferences
@@ -26,13 +25,13 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.util.UUID
 
 class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
     private val socketClient = EmergencySocketClient()
     private val locationClient = LocationClient(application)
-    private val history = IncidentHistory(application)
-    private val incidentRepository = IncidentRepository(application)
+    private val incidentRepository = IncidentRepository.get(application)
     private val crashDetector = CrashDetector(application, ::onImpactDetected)
     private val crashAlarm = CrashAlarm(application)
     private var crashCountdownJob: Job? = null
@@ -73,6 +72,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
     /** Lokasi terakhir yang berhasil didapat, dikirim ulang saat reconnect. */
     private var lastLocation: UserLocation? = null
+    private var startIncidentJob: Job? = null
 
     /**
      * Instruksi dari "ask-location" yang belum dibacakan karena menunggu
@@ -192,9 +192,14 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         // Dicatat sekarang, dilengkapi saat AI menjawab. Hanya dipanggil dari
         // laporan user — kiriman ulang otomatis lewat socketClient langsung,
         // jadi tidak bikin entri dobel.
-        val incidentId = System.currentTimeMillis().toString()
+        // ID dibuat di HP (UUID) supaya sinkron ulang tidak bikin data dobel.
+        // Tersimpan di Room walau offline, lalu dikirim WorkManager.
+        val incidentId = UUID.randomUUID().toString()
         currentIncidentId = incidentId
-        viewModelScope.launch { history.startIncident(incidentId, trimmed) }
+        val location = lastLocation
+        startIncidentJob = viewModelScope.launch {
+            incidentRepository.startIncident(incidentId, trimmed, location?.latitude, location?.longitude)
+        }
     }
 
     /**
@@ -435,28 +440,21 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             )
         )
         currentIncidentId?.let { id ->
+            val started = startIncidentJob
             viewModelScope.launch {
-                history.completeIncident(
+                // Laporannya harus sudah tercatat sebelum dilengkapi.
+                started?.join()
+                // Tersimpan di Room dulu; WorkManager mengirimnya ke server
+                // (atau menunggu sampai ada internet).
+                incidentRepository.completeIncident(
                     id = id,
                     instruction = response.instruction,
                     state = response.state,
                     hospitalName = response.hospital?.name,
                     hospitalPhone = response.hospital?.phone,
+                    latitude = lastLocation?.latitude,
+                    longitude = lastLocation?.longitude,
                 )
-                // CREATE ke Supabase. Kalau gagal (offline), riwayat lokal tetap
-                // tersimpan dan app tidak crash.
-                runCatching {
-                    incidentRepository.save(
-                        clientId = id,
-                        report = lastUserMessage.orEmpty(),
-                        instruction = response.instruction,
-                        state = response.state.name,
-                        hospitalName = response.hospital?.name,
-                        hospitalPhone = response.hospital?.phone,
-                        latitude = lastLocation?.latitude,
-                        longitude = lastLocation?.longitude,
-                    )
-                }
             }
         }
 
