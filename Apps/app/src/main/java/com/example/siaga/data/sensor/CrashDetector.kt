@@ -120,12 +120,13 @@ class CrashDetector(
         const val MIN_SPEED_KMH = 0f
 
         /**
-         * Ambang benturan. 3.5 g tidak tercapai oleh jalan kaki atau HP di saku,
-         * tapi gampang dicapai goyangan kuat atau jatuh.
+         * Ambang benturan. 6.5 g menyaring gerakan harian (naruh HP di meja,
+         * angkat cepat, jalan kaki), tapi tetap terpicu saat digoyang keras
+         * atau dijatuhkan untuk demo.
          */
-        const val IMPACT_THRESHOLD_G = 3.5f
+        const val IMPACT_THRESHOLD_G = 6.5f
 
         /** Satu benturan sering menghasilkan beberapa puncak beruntun. */
-        const val DEBOUNCE_MS = 3_000L
+        const val DEBOUNCE_MS = 5_000L
     }
 }
