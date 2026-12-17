@@ -42,6 +42,7 @@ import com.example.siaga.ui.components.SiagaButton
 import com.example.siaga.ui.components.SiagaButtonStyle
 import com.example.siaga.ui.components.SiagaCard
 import com.example.siaga.ui.theme.MinTouchTarget
+import com.example.siaga.ui.components.SiagaChoiceChip
 import com.example.siaga.ui.theme.SiagaOutline
 import com.example.siaga.ui.theme.SiagaSpace
 import com.example.siaga.ui.theme.SiagaSurface
@@ -66,45 +67,8 @@ internal fun ReporterToggle(forSelf: Boolean, enabled: Boolean, onChange: (Boole
         horizontalArrangement = Arrangement.spacedBy(SiagaSpace.xs),
         modifier = Modifier.selectableGroup(),
     ) {
-        ReporterChip("Untuk saya", selected = forSelf, enabled = enabled) { onChange(true) }
-        ReporterChip("Orang lain", selected = !forSelf, enabled = enabled) { onChange(false) }
-    }
-}
-
-@Composable
-private fun ReporterChip(label: String, selected: Boolean, enabled: Boolean, onClick: () -> Unit) {
-    val textColor = when {
-        selected -> SiagaTextPrimary
-        enabled -> SiagaTextSecondary
-        else -> SiagaTextTertiary
-    }
-    Surface(
-        selected = selected,
-        onClick = onClick,
-        enabled = enabled,
-        shape = MaterialTheme.shapes.small,
-        color = if (selected) SiagaSurfaceHigh else Color.Transparent,
-        border = BorderStroke(1.dp, if (selected) SiagaTextPrimary else SiagaOutline),
-        modifier = Modifier
-            // Tampak 40dp, area sentuh tetap 48dp.
-            .minimumInteractiveComponentSize()
-            .semantics { role = Role.RadioButton },
-    ) {
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier
-                .heightIn(min = 40.dp)
-                .padding(horizontal = SiagaSpace.m),
-        ) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelLarge.copy(
-                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                ),
-                color = textColor,
-                maxLines = 1,
-            )
-        }
+        SiagaChoiceChip("Untuk saya", selected = forSelf, enabled = enabled) { onChange(true) }
+        SiagaChoiceChip("Orang lain", selected = !forSelf, enabled = enabled) { onChange(false) }
     }
 }
 

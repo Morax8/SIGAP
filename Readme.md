@@ -58,7 +58,7 @@ Can't speak? Tap the **keyboard** icon to type instead.
 Add the **S!GAP** widget to your home screen → one tap opens the app already listening. Fewer steps when every second counts.
 
 ### 4. Faskes & Riwayat
-The **Faskes** (Facilities) tab lists the hospitals nearest to you within your region's radius (Jabodetabek only; if none are in range, it tells you to call 119 instead of dialling a far-away hospital). The **Riwayat** (History) tab keeps a record of every incident you've reported, synced to Supabase (it falls back to on-device storage when offline).
+The **Faskes** (Facilities) tab lists the hospitals nearest to you within your region's radius (Jabodetabek only; if none are in range, it tells you to call 119 instead of dialling a far-away hospital). The **Riwayat** (History) tab keeps a record of every incident you've reported. It works offline: history lives in an on-device Room database, and changes are sent to Supabase by WorkManager as soon as there is internet. Open a report to add a follow-up **note** and set its **status** (*Berlangsung* / *Selesai*), or delete it. A status row shows whether everything is synced or how many changes are waiting.
 
 ### 5. Profile, medical info & family
 Open the **Profil** tab (fourth tab in the bottom bar):
@@ -85,8 +85,23 @@ All personal data on the phone is encrypted with an Android Keystore key and exc
 └─────────────────────┘                └──────────────────────────┘
 ```
 
-- **App** (`Apps/`): Kotlin, Jetpack Compose, on-device SpeechRecognizer + TextToSpeech (id-ID) so voice responses are instant with no network round-trip, Socket.IO client, accelerometer-based crash detection, Glance widget.
+- **App** (`Apps/`): Kotlin, Jetpack Compose, MVVM (screen → ViewModel → `IncidentRepository` → Room + `IncidentApi`), offline-first history (see below), on-device SpeechRecognizer + TextToSpeech (id-ID) so voice responses are instant with no network round-trip, Socket.IO client, accelerometer-based crash detection, Glance widget.
 - **Backend** (`API/`): Express + Socket.IO, Gemini as the AI dispatcher (with a prompt that forbids long-winded questions in critical situations), Supabase (Postgres) with the hospital table (Haversine distance search) and the incident history table (`POST/GET/DELETE /api/incidents`). There is no login: each installation generates a random token and sends it as `Authorization: Bearer <token>`; the server stores only its SHA-256 hash, so a phone can only read or delete its own reports.
+
+### Offline-first history
+
+| Piece | Where |
+|---|---|
+| Local database (single source of truth for the UI) | Room: `data/local/` (`IncidentEntity`, `IncidentDao`, `SiagaDatabase`) |
+| Remote source (CRUD) | `data/remote/IncidentApi.kt` → `POST /api/incidents`, `GET /api/incidents`, `PATCH /api/incidents/:id`, `DELETE /api/incidents/:id`, `DELETE /api/incidents` |
+| Queue + conflict rules | `data/IncidentRepository.kt` |
+| Automatic sync | WorkManager: `data/sync/IncidentSync.kt` (runs only when connected; retried with back-off; plus a 15-minute periodic pull) |
+
+- Every change (create, edit note/status, delete) is written to Room first and marked *pending*, so it works with no internet.
+- **Duplicates:** report IDs are UUIDs made on the phone, and `POST` is an upsert per ID, so re-sending never creates a second row.
+- **Conflicts:** last write wins, using the `updated_at` the phone records when the user edits. The server ignores an older edit and returns its newer version, which the phone then adopts.
+- **Deletes** are kept as hidden tombstones until the server confirms.
+- Report, instruction and note text in Room are encrypted with the same Keystore key as the rest of the app's data.
 
 ---
 
@@ -111,7 +126,7 @@ DEMO_PHONE=08119711322                     # all calls are routed here
 ADMIN_KEY=some-long-random-string          # optional: enables /api/test-gemini and /api/models (send it as x-admin-key); without it they return 404
 ```
 
-On start the server adds the `owner_hash` column to an existing `incidents` table if needed (safe to run repeatedly).
+On start the server adds the `owner_hash`, `note`, `status` and `updated_at` columns to an existing `incidents` table if needed (safe to run repeatedly).
 
 > **Deploy order:** deploy the backend first, then release the new APK. The new app sends reports as an object and reads history with a token; an old server does not understand either. Old APKs keep working against the new server (they can still send reports), but their history list will be empty because reading now requires a token.
 
